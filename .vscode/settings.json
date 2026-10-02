@@ -1,4 +1,14 @@
 {
     "java.compile.nullAnalysis.mode": "automatic",
-    "java.configuration.updateBuildConfiguration": "interactive"
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "java.import.gradle.wrapper.enabled": true,
+
+    "editor.formatOnSave": true,
+    "[java]": { "editor.defaultFormatter": "redhat.java" },
+
+    "//formatter": "Use the Eclipse formatter this repo already ships (config/eclipse/).",
+    "java.format.settings.url": "${workspaceFolder}/config/eclipse/formatting.xml",
+
+    "files.exclude": { "**/build": true, "**/.gradle": true },
+    "files.watcherExclude": { "**/build/**": true, "**/.gradle/**": true }
 }

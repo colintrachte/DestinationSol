@@ -1,0 +1,8 @@
+{
+  "//": "Java + Gradle toolchain. The pack pulls in Red Hat Java, Gradle for Java, the",
+  "//2": "debugger, the test runner, and IntelliCode. Checkstyle reads the project rules.",
+  "recommendations": [
+    "vscjava.vscode-java-pack",
+    "shengchen.vscode-checkstyle"
+  ]
+}

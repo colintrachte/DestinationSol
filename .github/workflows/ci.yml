@@ -1,0 +1,37 @@
+# Java/Gradle CI for the DestinationSol fork. The upstream project builds on Terasology's
+# Jenkins (see Jenkinsfile); this gives *your* GitHub fork its own build signal on push/PR.
+#
+# JDK 25 to match build.gradle (jdkName = '25') and gradle.properties. Runs under xvfb because
+# this is a libGDX game — some tests spin up a headless-but-windowed GL context.
+name: CI
+
+on:
+  push:
+    branches: [master, main, develop]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: "25"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        run: xvfb-run -a ./gradlew build --no-daemon --stacktrace
