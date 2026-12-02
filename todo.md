@@ -30,31 +30,47 @@ These are open PRs in the upstream repo that haven't been merged yet. Each is a 
 
 ## Bugs to Fix
 
-### Crash / Blocker
+### Crash / Blocker (Priority 1)
 
 - [x] **#720** — Docking a ship at a station, saving, then continuing causes a collision (instant death / ejection). Ship spawn position on load collides with the docked station.
 - [x] **#719** — `"bound must be positive"` crash when `planetsConfig.json` lacks one of each difficulty tier (easyOnly, hardOnly, general). Game calls `Random.nextInt(0)`.
 - [x] **#718** — `imperialMedium`'s rigid body crashes the main menu when inserted into `menuBackgroundShipConfig.json`. Silent crash with no error in log.
 - [x] **#715** — Unexpected engine equipping behavior when swapping ships. Engines get orphaned or double-equipped after the `make engines equippable` change (#704).
-- [ ] **#701** — Crash at end of tutorial.
+- [ ] **#701 — Crash at end of tutorial**
+  - **Target:** `org.destinationsol.game.tutorial.TutorialManager` · `org.destinationsol.game.screens.MainGameScreen`
+  - **Outcome:** Completing all tutorial stages transitions cleanly to the main menu or a fresh game session without throwing an unhandled NullPointerException.
+  - **Acceptance:** Tutorial end callback properly unloads tutorial entities and initiates standard state transition; `./gradlew test` passes.
+  - **Expected evidence:** Clean log output upon tutorial completion and passing automated test.
 
-### Gameplay / Logic
+### Gameplay / Logic (Priority 2)
 
 - [x] **#725** — Guards defined inside `temporaryEnemies` entries are silently ignored — no escorts spawn. The `guard` field is parsed for regular enemies but not wired up for temporary enemy spawn paths.
 - [x] **#729** — Reputation loss is constant per-hit regardless of weapon damage (addressed by PR #730 above; track separately if not cherry-picking the whole PR).
-- [ ] **#722** — Weapon sprites with `isUnderneathHull: true` render behind *other ships' hulls* too (not just their own), making them invisible while docked.
+- [ ] **#722 — Weapon sprites with isUnderneathHull: true render behind external ship hulls**
+  - **Target:** `org.destinationsol.game.ship.ShipEngine` · `org.destinationsol.game.draw.Drawable`
+  - **Outcome:** `isUnderneathHull: true` is treated as a ship-local Z-order rather than a global layer pass, ensuring weapons draw underneath the owning ship's hull while remaining visible in front of stations and external hulls when docked.
+  - **Acceptance:** Equipping an underneath-hull weapon on player ship renders properly docked and in flight; does not disappear behind docked station sprites.
+  - **Expected evidence:** In-game visual confirmation when docked at a station.
 - [x] **#721** — Disabling a module that overrides `playerSpawnConfig` does not revert the ship-selection screen to the default ships. Stale config reference causes `NullPointerException` on new game.
 - [x] **#699** — Starting a tutorial overwrites the main-game save (addressed by PR #700 above; standalone if not cherry-picking).
 
-### Visual / UI
+### Visual / UI (Priority 3)
 
-- [ ] **#723** — Spritesheets shown instead of animations outside of gameplay (main menu background ships, ship preview). Addressed by PR #724.
+- [ ] **#723 — Spritesheets shown instead of animations outside of gameplay**
+  - **Target:** Cherry-pick PR #724 (`org.destinationsol.ui.nui.widgets.UIAnimatedImage`)
+  - **Outcome:** Spritesheets are animated rather than rendered static on main menu background ships and ship preview screens.
+  - **Acceptance:** Main menu background ships cycle animation frames at defined frame rates.
+  - **Expected evidence:** Visual inspection of main menu ship previews.
 - [x] **#616** — Minor UI quirks: keyboard navigation out-of-bounds crash and null-item equip crash fixed.
 - [x] **#614** — If the ship is turning to follow the mouse cursor when the map is opened, it keeps spinning until the map is closed. Input state not cleared on map open.
 - [x] **#567** — Getting crushed between a starport and a hub can result in negative HP. HP should floor at zero on crush damage.
-- [ ] **#572** — Starport map sprites don't line up with their actual positions.
+- [ ] **#572 — Starport map sprites don't line up with their actual positions**
+  - **Target:** `org.destinationsol.game.screens.MapScreen` · `org.destinationsol.game.StarPort`
+  - **Outcome:** Map icon projection maps starport world coordinates to screen space with zero offset drift.
+  - **Acceptance:** Clicking starport on map centers viewport precisely on physical starport entity.
+  - **Expected evidence:** Alignment check between in-game map coordinates and physical world coordinates.
 
-### Older / Lower Priority
+### Older / Lower Priority (Priority 4)
 
 - [ ] **#658** — Wormholes grab trading posts and drag them away from planets.
 - [ ] **#562** — Massive lag when many smoke/fire particles are active.
