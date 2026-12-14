@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Checks for Java 17+ (25 recommended), installs it if missing, then
+    Checks the pinned daemon JDK, installs it if Java is missing, then
     downloads all Gradle dependencies and compiles DestinationSol. Run once
     after a fresh clone.
 #>
@@ -12,70 +12,48 @@ $ErrorActionPreference = 'Stop'
 Write-Host "=== DestinationSol Setup ===" -ForegroundColor Cyan
 Write-Host ""
 
-# Ensure we are in the project root
-if (-not (Test-Path "gradlew.bat")) {
-    Write-Host "ERROR: gradlew.bat not found." -ForegroundColor Red
-    Write-Host "Make sure you are running this script from the DestinationSol project root."
-    exit 1
-}
+# Resolve the project root from this script, even when started from Explorer.
+$wrapper = Join-Path $PSScriptRoot 'gradlew.bat'
+$daemon = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'gradle/gradle-daemon-jvm.properties') -Raw |
+    ConvertFrom-StringData
+$required = [int]$daemon.toolchainVersion
+if ($required -le 0) { throw 'Missing Gradle daemon toolchainVersion.' }
 
-function Get-JavaMajorVersion {
-    $javaOutput = & java -version 2>&1 | Select-String 'version'
-    if (-not $javaOutput) { return 0 }
-    $verString = ($javaOutput -replace '.*"([^"]+)".*', '$1')
-    $parts = $verString -split '\.'
-    $major = [int]$parts[0]
-    if ($major -eq 1) { $major = [int]$parts[1] }
-    return $major
-}
-
-# Check if java is on PATH
-$javaCmd = Get-Command java -ErrorAction SilentlyContinue
-if (-not $javaCmd) {
-    Write-Host "Java not found on PATH." -ForegroundColor Yellow
-    Write-Host "Attempting to install Java 25 via winget..."
-    try {
-        winget install EclipseAdoptium.Temurin.25.JDK --silent --accept-package-agreements --accept-source-agreements
-        Write-Host ""
-        Write-Host "Java installed. Please open a new terminal and run setup.ps1 again." -ForegroundColor Green
-    } catch {
-        Write-Host ""
-        Write-Host "Automatic install failed: $_" -ForegroundColor Red
-        Write-Host "Please install Java 25 manually from https://adoptium.net/ then re-run."
-    }
-    exit 0
-}
-
-$major = Get-JavaMajorVersion
-if ($major -lt 17) {
-    Write-Host "Java $major detected but Java 17 or newer is required (Gradle 9 will not run on anything older)." -ForegroundColor Red
-    Write-Host "Please install Java 25 from https://adoptium.net/ and re-run."
-    exit 1
-}
-if ($major -lt 25) {
-    # Gradle's own daemon-JVM auto-provisioning (gradle-daemon-jvm.properties) can't
-    # download a JDK on its own - it needs one installed locally, so we install it here
-    # rather than letting the build fail with a "no defined toolchain download url" error.
-    Write-Host "Java $major detected. The project needs a Java 25 toolchain to compile." -ForegroundColor Yellow
-    Write-Host "Attempting to install Java 25 via winget..."
-    try {
-        winget install EclipseAdoptium.Temurin.25.JDK --silent --accept-package-agreements --accept-source-agreements
-        Write-Host ""
-        Write-Host "Java 25 installed. Please open a new terminal and run setup.ps1 again." -ForegroundColor Green
-    } catch {
-        Write-Host ""
-        Write-Host "Automatic install failed: $_" -ForegroundColor Red
-        Write-Host "Please install Java 25 manually from https://adoptium.net/ then re-run."
-    }
-    exit 0
+# Check JAVA_HOME first, matching gradlew.bat, then Java on PATH.
+if ($env:JAVA_HOME) {
+    $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
+    if (-not (Test-Path -LiteralPath $java)) { throw 'JAVA_HOME must point to an installed JDK.' }
 } else {
-    Write-Host "Java $major detected. OK." -ForegroundColor Green
+    $java = Get-Command java.exe -ErrorAction SilentlyContinue
 }
-Write-Host ""
 
-Write-Host "Downloading dependencies and compiling (first run may take several minutes)..."
-Write-Host ""
-& .\gradlew.bat :desktop:classes
+# Gradle's daemon JVM needs a locally installed toolchain when no download
+# URL is configured. Avoid installing a second JDK just because PATH points
+# at a different launcher. Gradle can discover other installed JDKs.
+if (-not $java) {
+    Write-Host "Java was not found. Installing JDK $required via winget..."
+    & winget install --id "EclipseAdoptium.Temurin.$required.JDK" --exact --silent --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -ne 0) { throw "Install JDK $required and run setup again." }
+    Write-Host "Open a new terminal and run setup again to compile."
+    exit 0
+}
+
+# Parse the major version from java -version, which writes to stderr.
+# Windows PowerShell interprets redirected native stderr as error records.
+function Get-JavaMajorVersion {
+    $ErrorActionPreference = 'Continue'
+    $versionText = (& $java -version 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0 -or $versionText -notmatch 'version "(?:1\.)?(\d+)') {
+        throw "Cannot determine the Java version from $java."
+    }
+    return [int]$Matches[1]
+}
+$major = Get-JavaMajorVersion
+if ($major -lt 17) { throw "Gradle requires Java 17 or newer to start. Select JDK $required in JAVA_HOME." }
+
+# Download all Gradle dependencies and compile.
+Write-Host "Java launcher $major, daemon JDK $required. Compiling DestinationSol..."
+& $wrapper -p $PSScriptRoot :desktop:classes
 if ($LASTEXITCODE -ne 0) {
     Write-Host ""
     Write-Host "Build failed. See the output above for details." -ForegroundColor Red
