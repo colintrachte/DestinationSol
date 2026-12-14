@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-JRE=lwjreOSX/bin/java
+cd "$(dirname "$0")" || exit 1
 ARCH=$(uname -m)
 if [[ "$ARCH" == "x86_64" ]]; then
   JRE=lwjreOSX/bin/java
@@ -11,4 +11,5 @@ else
   exit 1
 fi
 
-$JRE -XstartOnFirstThread -jar libs/solDesktop.jar -noSplash
+[[ -x "$JRE" ]] || JRE=java
+exec "$JRE" -XstartOnFirstThread -jar libs/solDesktop.jar -noSplash "$@"

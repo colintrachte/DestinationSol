@@ -47,18 +47,16 @@ dependencies {
 
 tasks.register('run', JavaExec) {
     dependsOn classes
+    jvmArgs "-splash:${file('src/main/resources/mainMenuLogo.png')}",
+            "-Dlog4j.configurationFile=log4j2-debug.xml", "--enable-native-access=ALL-UNNAMED"
     if (System.properties["os.name"].toLowerCase().contains("mac")) {
-        jvmArgs = ["-splash:../engine/src/main/resources/assets/textures/mainMenu/mainMenuLogo.png", "-XstartOnFirstThread", "-Dlog4j.configurationFile=log4j2-debug.xml", "--enable-native-access=ALL-UNNAMED"]
-        String[] runArgs = ["-noSplash"]
-        args runArgs
-    } else {
-        jvmArgs = ["-splash:../engine/src/main/resources/assets/textures/mainMenu/mainMenuLogo.png", "-Dlog4j.configurationFile=log4j2-debug.xml", "--enable-native-access=ALL-UNNAMED"]
+        jvmArgs "-XstartOnFirstThread"
+        args "-noSplash"
     }
     mainClass = project.mainClassName
     classpath = sourceSets.main.runtimeClasspath
     standardInput = System.in
     workingDir = rootProject.projectDir
-    ignoreExitValue = true
 }
 
 jar {
@@ -72,67 +70,67 @@ jar {
     }
 }
 
-tasks.register('moduleDist', Copy) {
-    into("${base.distsDirectory.getAsFile().get()}/app/modules")
+tasks.register('moduleDist', Sync) {
+    into layout.buildDirectory.dir('staging/modules')
     rootProject.destinationSolModules().each { module ->
-        dependsOn ":modules:$module.name" + ":jar"
-        from("$rootDir/modules/${module.name}/build/libs") {
-            include "*.jar"
-        }
+        dependsOn "${module.path}:jar"
+        // Resolve the actual archive after module configuration. build/libs can
+        // also contain stale versions, sources and Javadoc jars.
+        from { module.tasks.named('jar').get().archiveFile }
     }
 }
 
-tasks.register('copyLaunchers', Copy) {
+tasks.register('copyLaunchers', Sync) {
     description = "Copy launchers into the distribution folder."
-
-    from("$rootDir/launcher")
-    include("*.sh", "*.exe")
-    into("${base.distsDirectory.getAsFile().get()}/app")
+    from rootProject.file('launcher')
+    include '*.sh', '*.exe'
+    into layout.buildDirectory.dir('staging/launchers')
 }
 
-tasks.register('libsDist', Copy) {
+tasks.register('libsDist', Sync) {
     description = "Copy libs directory into the distribution folder."
-
-    dependsOn jar
-
     from jar
     from configurations.runtimeClasspath
-    into("${base.distsDirectory.getAsFile().get()}/app/libs")
+    into layout.buildDirectory.dir('staging/libs')
 }
 
-tasks.register('distUnbundledJRE') {
+tasks.register('distUnbundledJRE', Sync) {
     description = "Creates an application package without any bundled JRE."
     group 'Distribution'
+    from(copyLaunchers)
+    from(libsDist) { into 'libs' }
+    from(moduleDist) { into 'modules' }
+    into base.distsDirectory.dir('app-unbundled')
+}
 
-    dependsOn libsDist
-    dependsOn moduleDist
-    dependsOn copyLaunchers
+tasks.register('distBundleJREs', Sync) {
+    description = "Creates an application package with a bundled JRE."
+    group 'Distribution'
+    from distUnbundledJRE
+    dependsOn downloadJreAll
+    from bundledRuntimes
+    into base.distsDirectory.dir('app-bundled')
 }
 
 tasks.register('distZipUnbundledJRE', Zip) {
     description = "Creates an application package and zip archive without any bundled JRE."
     group 'Distribution'
-
-    dependsOn distUnbundledJRE
-    from "${base.distsDirectory.getAsFile().get()}/app"
-    archiveFileName = "DestinationSol.zip"
-}
-
-tasks.register('distBundleJREs') {
-    description = "Creates an application package with a bundled JRE."
-    group 'Distribution'
-
-    dependsOn distUnbundledJRE
-    dependsOn downloadJreAll
+    from distUnbundledJRE
+    archiveFileName = "DestinationSol-unbundled.zip"
 }
 
 tasks.register('distZipBundleJREs', Zip) {
     description = "Creates an application package and zip archive with a bundled JRE."
     group 'Distribution'
-
-    dependsOn distBundleJREs
-    from "${base.distsDirectory.getAsFile().get()}/app"
+    from distBundleJREs
     archiveFileName = "DestinationSol.zip"
+}
+
+// Windows staging directories do not preserve Unix executable bits.
+tasks.withType(Zip).matching { it.name.startsWith('distZip') }.configureEach {
+    filesMatching(['*.sh', 'lwjre*/bin/*', 'lwjre*/lib/jspawnhelper']) {
+        permissions { unix('755') }
+    }
 }
 
 eclipse {
@@ -154,8 +152,8 @@ eclipse {
                         <booleanAttribute key="org.eclipse.jdt.launching.ATTR_USE_START_ON_FIRST_THREAD" value="true"/>
                         <stringAttribute key="org.eclipse.jdt.launching.MAIN_TYPE" value="org.destinationsol.desktop.SolDesktop"/>
                         <stringAttribute key="org.eclipse.jdt.launching.PROJECT_ATTR" value="DestinationSol-desktop"/>
-                        <stringAttribute key="org.eclipse.jdt.launching.VM_ARGUMENTS" value="-splash:../engine/src/main/resources/assets/textures/mainMenu/mainMenuLogo.png -Dlog4j.configurationFile=log4j2-debug.xml"/>
-                        <stringAttribute key="org.eclipse.jdt.launching.WORKING_DIRECTORY" value="${workspace_loc:DestinationSol-engine}"/>
+                        <stringAttribute key="org.eclipse.jdt.launching.VM_ARGUMENTS" value="-splash:desktop/src/main/resources/mainMenuLogo.png -Dlog4j.configurationFile=log4j2-debug.xml"/>
+                        <stringAttribute key="org.eclipse.jdt.launching.WORKING_DIRECTORY" value="${workspace_loc:DestinationSol}"/>
                     </launchConfiguration>
                 ''')
                 def writer = new FileWriter(file("DestinationSol.launch"))

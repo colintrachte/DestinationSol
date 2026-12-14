@@ -14,7 +14,7 @@ pipeline {
         }
         stage('Build') {
             steps {
-                sh './gradlew clean distZipBundleJres'
+                sh './gradlew clean distZipBundleJREs'
                 archiveArtifacts 'desktop/build/distributions/DestinationSol.zip'
             }
         }

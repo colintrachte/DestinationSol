@@ -1,1 +1,2 @@
-lwjreLinux64/bin/java -jar libs/solDesktop.jar
+#!/usr/bin/env sh
+exec sh "$(dirname "$0")/sol.sh" "$@"

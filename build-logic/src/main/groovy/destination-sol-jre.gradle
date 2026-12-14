@@ -33,41 +33,28 @@ tasks.register('downloadJreAll') {
     description = 'Downloads JRE for all platforms'
 }
 
+// Keep each version separate so an upgrade cannot reuse a previous runtime.
+ext.bundledRuntimes = layout.buildDirectory.dir("runtimes/$jreVersion")
 jreUrlFilenames.each { os, file ->
     def packedJre = new File("$rootDir/jre/$jreVersion/$file")
-    def unpackedJre = new File("${base.distsDirectory.getAsFile().get()}/app/$os")
-
-    def downloadTask = tasks.register("downloadJre$os") {
+    def fetch = tasks.register("fetchJre$os", de.undercouch.gradle.tasks.download.Download) {
+        src "$jreUrlBase-$file"
+        dest packedJre
+        overwrite false
+        tempAndMove true
+    }
+    def downloadTask = tasks.register("downloadJre$os", Sync) {
         group = 'Download'
         description = "Downloads JRE for $os"
-
-        doFirst {
-            download.run {
-                src "$jreUrlBase-$file"
-                dest packedJre
-                overwrite false
+        dependsOn fetch
+        // Unpack the JRE, dropping its top-level directory.
+        from(file.endsWith("zip") ? zipTree(packedJre) : tarTree(packedJre)) {
+            eachFile { entry ->
+                entry.relativePath = new RelativePath(!entry.directory, entry.relativePath.segments.drop(1))
             }
+            includeEmptyDirs = false
         }
-
-        doLast {
-            // Unpack the JRE
-            if (!unpackedJre.exists()) {
-                unpackedJre.mkdirs()
-                copy {
-                    from(file.endsWith("zip")
-                            ? zipTree(packedJre)
-                            : tarTree(packedJre)) {
-                        eachFile { fcd ->
-                            fcd.relativePath = new RelativePath(
-                                    true, fcd.relativePath.segments.drop(1))
-                        }
-                        includeEmptyDirs = false
-                    }
-                    into unpackedJre
-                }
-            }
-        }
+        into bundledRuntimes.map { it.dir(os) }
     }
-
     downloadJreAll.dependsOn downloadTask
 }

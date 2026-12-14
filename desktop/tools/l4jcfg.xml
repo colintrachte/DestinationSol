@@ -2,7 +2,7 @@
   <dontWrapJar>true</dontWrapJar>
   <headerType>gui</headerType>
   <jar>libs\solDesktop.jar</jar>
-  <outfile>D:\j\solBranches\repo\solWin\sol.exe</outfile>
+  <outfile>../build/sol.exe</outfile>
   <errTitle></errTitle>
   <cmdLine></cmdLine>
   <chdir></chdir>
@@ -11,7 +11,7 @@
   <supportUrl></supportUrl>
   <stayAlive>false</stayAlive>
   <manifest>MANIFEST.MF</manifest>
-  <icon>D:\j\sol\desktop\tools\sol.ico</icon>
+  <icon>sol.ico</icon>
   <jre>
     <path>lwjre</path>
     <bundledJre64Bit>true</bundledJre64Bit>
