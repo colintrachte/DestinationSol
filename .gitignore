@@ -74,6 +74,8 @@ ehthumbs.db
 Thumbs.db
 
 ## Game instance specific settings files
+/desktop/run/
+/desktop/.save-import-*/
 engine/prevShip.ini
 engine/src/main/resources/prevShip.ini
 engine/src/main/resources/settings.ini

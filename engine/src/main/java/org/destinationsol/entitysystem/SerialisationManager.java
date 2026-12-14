@@ -17,6 +17,7 @@ package org.destinationsol.entitysystem;
 
 import com.google.common.collect.Lists;
 import com.google.protobuf.ByteString;
+import org.destinationsol.Const;
 import org.destinationsol.game.SaveManager;
 import org.destinationsol.modules.ModuleManager;
 import org.destinationsol.protobuf.EntityData;
@@ -44,7 +45,7 @@ public final class SerialisationManager {
 
     @Inject
     public SerialisationManager(EntitySystemManager entitySystemManager, ModuleManager moduleManager) {
-        file = new File(SaveManager.getResourcePath("entity_store.dat"));
+        file = new File(SaveManager.getResourcePath(Const.ENTITY_SAVE_FILE));
         this.entityManager = entitySystemManager.getEntityManager();
         for(Class<? extends Component> componentClass: moduleManager.getEnvironment().getSubtypesOf(Component.class)) {
             classLookup.put(componentClass.getName(), componentClass);

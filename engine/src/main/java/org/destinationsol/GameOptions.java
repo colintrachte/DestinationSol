@@ -21,6 +21,10 @@ import com.google.common.base.Enums;
 import org.destinationsol.menu.Resolution;
 import org.destinationsol.menu.ResolutionProvider;
 
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import static java.util.Arrays.asList;
 
 public class GameOptions {
@@ -144,29 +148,41 @@ public class GameOptions {
     public Volume sfxVolume;
     public Volume musicVolume;
     public boolean canSellEquippedItems;
-    private String keyUpMouseName;
-    private String keyDownMouseName;
-    private String keyUpName;
-    private String keyDownName;
-    private String keyLeftName;
-    private String keyRightName;
-    private String keyShootName;
-    private String keyShoot2Name;
-    private String keyAbilityName;
-    private String keyEscapeName;
-    private String keyMapName;
-    private String keyInventoryName;
-    private String keyTalkName;
-    private String keyPauseName;
-    private String keyDropName;
-    private String keySellMenuName;
-    private String keyBuyMenuName;
-    private String keyChangeShipMenuName;
-    private String keyHireShipMenuName;
-    private String keyMercenaryInteractionName;
-    private String keyFreeCameraMovementName;
-    private String keyZoomInName;
-    private String keyZoomOutName;
+    private enum Binding {
+        MOUSE_UP("keyUpMouse", DEFAULT_MOUSE_UP),
+        MOUSE_DOWN("keyDownMouse", DEFAULT_MOUSE_DOWN),
+        UP("keyUp", DEFAULT_UP),
+        DOWN("keyDown", DEFAULT_DOWN),
+        LEFT("keyLeft", DEFAULT_LEFT),
+        RIGHT("keyRight", DEFAULT_RIGHT),
+        SHOOT("keyShoot", DEFAULT_SHOOT),
+        SHOOT2("keyShoot2", DEFAULT_SHOOT2),
+        ABILITY("keyAbility", DEFAULT_ABILITY),
+        ESCAPE("keyEscape", DEFAULT_ESCAPE),
+        MAP("keyMap", DEFAULT_MAP),
+        INVENTORY("keyInventory", DEFAULT_INVENTORY),
+        TALK("keyTalk", DEFAULT_TALK),
+        PAUSE("keyPause", DEFAULT_PAUSE),
+        DROP("keyDrop", DEFAULT_DROP),
+        SELL("keySellMenu", DEFAULT_SELL),
+        BUY("keyBuyMenu", DEFAULT_BUY),
+        CHANGE_SHIP("keyChangeShipMenu", DEFAULT_CHANGE_SHIP),
+        HIRE_SHIP("keyHireShipMenu", DEFAULT_HIRE_SHIP),
+        MERCENARY_INTERACTION("keyMercenaryInteraction", DEFAULT_MERCENARY_INTERACTION),
+        FREE_CAMERA_MOVEMENT("keyFreeCameraMovement", DEFAULT_FREE_CAMERA_MOVEMENT),
+        ZOOM_IN("keyZoomIn", DEFAULT_ZOOM_IN),
+        ZOOM_OUT("keyZoomOut", DEFAULT_ZOOM_OUT);
+
+        final String key;
+        final String defaultName;
+
+        Binding(String key, String defaultName) {
+            this.key = key;
+            this.defaultName = defaultName;
+        }
+    }
+
+    private final EnumMap<Binding, String> keyNames = new EnumMap<>(Binding.class);
     private int controllerAxisShoot;
     private int controllerAxisShoot2;
     private int controllerAxisAbility;
@@ -195,29 +211,9 @@ public class GameOptions {
         controlType = mobile ? ControlType.KEYBOARD : Enums.getIfPresent(ControlType.class,  reader.getString("controlType", "MIXED")).or(ControlType.MIXED);
         sfxVolume = Enums.getIfPresent(Volume.class, reader.getString("sfxVolume", "MAX")).or(Volume.MAX);
         musicVolume = Enums.getIfPresent(Volume.class, reader.getString("musicVolume", "MAX")).or(Volume.MAX);
-        keyUpMouseName = reader.getString("keyUpMouse", DEFAULT_MOUSE_UP);
-        keyDownMouseName = reader.getString("keyDownMouse", DEFAULT_MOUSE_DOWN);
-        keyUpName = reader.getString("keyUp", DEFAULT_UP);
-        keyDownName = reader.getString("keyDown", DEFAULT_DOWN);
-        keyLeftName = reader.getString("keyLeft", DEFAULT_LEFT);
-        keyRightName = reader.getString("keyRight", DEFAULT_RIGHT);
-        keyShootName = reader.getString("keyShoot", DEFAULT_SHOOT);
-        keyShoot2Name = reader.getString("keyShoot2", DEFAULT_SHOOT2);
-        keyAbilityName = reader.getString("keyAbility", DEFAULT_ABILITY);
-        keyEscapeName = reader.getString("keyEscape", DEFAULT_ESCAPE);
-        keyMapName = reader.getString("keyMap", DEFAULT_MAP);
-        keyInventoryName = reader.getString("keyInventory", DEFAULT_INVENTORY);
-        keyTalkName = reader.getString("keyTalk", DEFAULT_TALK);
-        keyPauseName = reader.getString("keyPause", DEFAULT_PAUSE);
-        keyDropName = reader.getString("keyDrop", DEFAULT_DROP);
-        keySellMenuName = reader.getString("keySellMenu", DEFAULT_SELL);
-        keyBuyMenuName = reader.getString("keyBuyMenu", DEFAULT_BUY);
-        keyChangeShipMenuName = reader.getString("keyChangeShipMenu", DEFAULT_CHANGE_SHIP);
-        keyHireShipMenuName = reader.getString("keyHireShipMenu", DEFAULT_HIRE_SHIP);
-        keyMercenaryInteractionName = reader.getString("keyMercenaryInteraction", DEFAULT_MERCENARY_INTERACTION);
-        keyFreeCameraMovementName = reader.getString("keyFreeCameraMovement", DEFAULT_FREE_CAMERA_MOVEMENT);
-        keyZoomInName = reader.getString("keyZoomIn", DEFAULT_ZOOM_IN);
-        keyZoomOutName = reader.getString("keyZoomOut", DEFAULT_ZOOM_OUT);
+        for (Binding binding : Binding.values()) {
+            keyNames.put(binding, reader.getString(binding.key, binding.defaultName));
+        }
         controllerAxisShoot = reader.getInt("controllerAxisShoot", DEFAULT_AXIS_SHOOT);
         controllerAxisShoot2 = reader.getInt("controllerAxisShoot2", DEFAULT_AXIS_SHOOT2);
         controllerAxisAbility = reader.getInt("controllerAxisAbility", DEFAULT_AXIS_ABILITY);
@@ -290,22 +286,32 @@ public class GameOptions {
      * Save the configuration settings to file.
      */
     public void save() {
-        IniReader.write(FILE_NAME, "x", x, "y", y, "fullscreen", fullscreen, "controlType", controlType,
-                "sfxVolume", sfxVolume, "musicVolume", musicVolume, "canSellEquippedItems", canSellEquippedItems,
-                "keyUpMouse", getKeyUpMouseName(), "keyDownMouse", getKeyDownMouseName(), "keyUp", getKeyUpName(), "keyDown", keyDownName,
-                "keyLeft", keyLeftName, "keyRight", keyRightName, "keyShoot", keyShootName, "keyShoot2", getKeyShoot2Name(),
-                "keyAbility", getKeyAbilityName(), "keyEscape", getKeyEscapeName(), "keyMap", keyMapName, "keyInventory", keyInventoryName,
-                "keyTalk", getKeyTalkName(), "keyPause", getKeyPauseName(), "keyDrop", getKeyDropName(), "keySellMenu", getKeySellMenuName(),
-                "keyBuyMenu", getKeyBuyMenuName(), "keyChangeShipMenu", getKeyChangeShipMenuName(), "keyHireShipMenu", getKeyHireShipMenuName(),
-                "keyZoomIn", getKeyZoomInName(), "keyZoomOut", getKeyZoomOutName(),
-                "controllerAxisShoot", getControllerAxisShoot(), "controllerAxisShoot2", getControllerAxisShoot2(),
-                "controllerAxisAbility", getControllerAxisAbility(), "controllerAxisLeftRight", getControllerAxisLeftRight(),
-                "isControllerAxisLeftRightInverted", isControllerAxisLeftRightInverted(), "controllerAxisUpDown", getControllerAxisUpDown(),
-                "isControllerAxisUpDownInverted", isControllerAxisUpDownInverted(), "controllerButtonShoot", getControllerButtonShoot(),
-                "controllerButtonShoot2", getControllerButtonShoot2(), "controllerButtonAbility", getControllerButtonAbility(),
-                "controllerButtonLeft", getControllerButtonLeft(), "controllerButtonRight", getControllerButtonRight(),
-                "controllerButtonUp", getControllerButtonUp(), "controllerButtonDown", getControllerButtonDown(),
-                "mapScrollSpeed", getMapScrollSpeed(), "nuiUiScale", getNuiUiScale());
+        Map<String, Object> settings = new LinkedHashMap<>();
+        settings.put("x", x);
+        settings.put("y", y);
+        settings.put("fullscreen", fullscreen);
+        settings.put("controlType", controlType);
+        settings.put("sfxVolume", sfxVolume);
+        settings.put("musicVolume", musicVolume);
+        settings.put("canSellEquippedItems", canSellEquippedItems);
+        keyNames.forEach((binding, name) -> settings.put(binding.key, name));
+        settings.put("controllerAxisShoot", getControllerAxisShoot());
+        settings.put("controllerAxisShoot2", getControllerAxisShoot2());
+        settings.put("controllerAxisAbility", getControllerAxisAbility());
+        settings.put("controllerAxisLeftRight", getControllerAxisLeftRight());
+        settings.put("isControllerAxisLeftRightInverted", isControllerAxisLeftRightInverted());
+        settings.put("controllerAxisUpDown", getControllerAxisUpDown());
+        settings.put("isControllerAxisUpDownInverted", isControllerAxisUpDownInverted());
+        settings.put("controllerButtonShoot", getControllerButtonShoot());
+        settings.put("controllerButtonShoot2", getControllerButtonShoot2());
+        settings.put("controllerButtonAbility", getControllerButtonAbility());
+        settings.put("controllerButtonLeft", getControllerButtonLeft());
+        settings.put("controllerButtonRight", getControllerButtonRight());
+        settings.put("controllerButtonUp", getControllerButtonUp());
+        settings.put("controllerButtonDown", getControllerButtonDown());
+        settings.put("mapScrollSpeed", getMapScrollSpeed());
+        settings.put("nuiUiScale", getNuiUiScale());
+        IniReader.write(FILE_NAME, settings);
     }
 
     /**
@@ -334,11 +340,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyUpMouseName() {
-        return keyUpMouseName;
+        return keyNames.get(Binding.MOUSE_UP);
     }
 
     public void setKeyUpMouseName(String keyUpMouseName) {
-        this.keyUpMouseName = keyUpMouseName;
+        keyNames.put(Binding.MOUSE_UP, keyUpMouseName);
     }
 
     /**
@@ -348,11 +354,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyDownMouseName() {
-        return keyDownMouseName;
+        return keyNames.get(Binding.MOUSE_DOWN);
     }
 
     public void setKeyDownMouseName(String keyDownMouseName) {
-        this.keyDownMouseName = keyDownMouseName;
+        keyNames.put(Binding.MOUSE_DOWN, keyDownMouseName);
     }
 
     /**
@@ -371,11 +377,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyUpName() {
-        return keyUpName;
+        return keyNames.get(Binding.UP);
     }
 
     public void setKeyUpName(String keyUpName) {
-        this.keyUpName = keyUpName;
+        keyNames.put(Binding.UP, keyUpName);
     }
 
     /**
@@ -384,7 +390,7 @@ public class GameOptions {
      * @return int The keycode as defined in Input.Keys
      */
     public int getKeyDown() {
-        return Input.Keys.valueOf(keyDownName);
+        return Input.Keys.valueOf(keyNames.get(Binding.DOWN));
     }
 
     /**
@@ -393,11 +399,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyDownName() {
-        return keyDownName;
+        return keyNames.get(Binding.DOWN);
     }
 
     public void setKeyDownName(String keyDownName) {
-        this.keyDownName = keyDownName;
+        keyNames.put(Binding.DOWN, keyDownName);
     }
 
     /**
@@ -406,7 +412,7 @@ public class GameOptions {
      * @return int The keycode as defined in Input.Keys
      */
     public int getKeyLeft() {
-        return Input.Keys.valueOf(keyLeftName);
+        return Input.Keys.valueOf(keyNames.get(Binding.LEFT));
     }
 
     /**
@@ -415,11 +421,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyLeftName() {
-        return keyLeftName;
+        return keyNames.get(Binding.LEFT);
     }
 
     public void setKeyLeftName(String keyLeftName) {
-        this.keyLeftName = keyLeftName;
+        keyNames.put(Binding.LEFT, keyLeftName);
     }
 
     /**
@@ -428,7 +434,7 @@ public class GameOptions {
      * @return int The keycode as defined in Input.Keys
      */
     public int getKeyRight() {
-        return Input.Keys.valueOf(keyRightName);
+        return Input.Keys.valueOf(keyNames.get(Binding.RIGHT));
     }
 
     /**
@@ -437,11 +443,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyRightName() {
-        return keyRightName;
+        return keyNames.get(Binding.RIGHT);
     }
 
     public void setKeyRightName(String keyRightName) {
-        this.keyRightName = keyRightName;
+        keyNames.put(Binding.RIGHT, keyRightName);
     }
 
     /**
@@ -450,7 +456,7 @@ public class GameOptions {
      * @return int The keycode as defined in Input.Keys
      */
     public int getKeyShoot() {
-        return Input.Keys.valueOf(keyShootName);
+        return Input.Keys.valueOf(keyNames.get(Binding.SHOOT));
     }
 
     /**
@@ -459,11 +465,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyShootName() {
-        return keyShootName;
+        return keyNames.get(Binding.SHOOT);
     }
 
     public void setKeyShootName(String keyShootName) {
-        this.keyShootName = keyShootName;
+        keyNames.put(Binding.SHOOT, keyShootName);
     }
 
     /**
@@ -481,11 +487,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyShoot2Name() {
-        return keyShoot2Name;
+        return keyNames.get(Binding.SHOOT2);
     }
 
     public void setKeyShoot2Name(String keyShoot2Name) {
-        this.keyShoot2Name = keyShoot2Name;
+        keyNames.put(Binding.SHOOT2, keyShoot2Name);
     }
 
     /**
@@ -495,7 +501,7 @@ public class GameOptions {
      * @return int The keycode as defined in Input.Keys
      */
     public int getKeyEquip() {
-        return Input.Keys.valueOf(keyShootName);
+        return Input.Keys.valueOf(keyNames.get(Binding.SHOOT));
     }
 
     /**
@@ -533,11 +539,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyAbilityName() {
-        return keyAbilityName;
+        return keyNames.get(Binding.ABILITY);
     }
 
     public void setKeyAbilityName(String keyAbilityName) {
-        this.keyAbilityName = keyAbilityName;
+        keyNames.put(Binding.ABILITY, keyAbilityName);
     }
 
     /**
@@ -556,11 +562,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyEscapeName() {
-        return keyEscapeName;
+        return keyNames.get(Binding.ESCAPE);
     }
 
     public void setKeyEscapeName(String keyEscapeName) {
-        this.keyEscapeName = keyEscapeName;
+        keyNames.put(Binding.ESCAPE, keyEscapeName);
     }
 
     /**
@@ -650,7 +656,7 @@ public class GameOptions {
      * @return int The keycode as defined in Input.Keys
      */
     public int getKeyZoomIn() {
-        return Input.Keys.valueOf(keyZoomInName);
+        return Input.Keys.valueOf(keyNames.get(Binding.ZOOM_IN));
     }
 
     /**
@@ -660,7 +666,7 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyZoomInName() {
-        return keyZoomInName;
+        return keyNames.get(Binding.ZOOM_IN);
     }
 
     /**
@@ -670,7 +676,7 @@ public class GameOptions {
      * @return int The keycode as defined in Input.Keys
      */
     public int getKeyZoomOut() {
-        return Input.Keys.valueOf(keyZoomOutName);
+        return Input.Keys.valueOf(keyNames.get(Binding.ZOOM_OUT));
     }
 
     /**
@@ -680,7 +686,7 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyZoomOutName() {
-        return keyZoomOutName;
+        return keyNames.get(Binding.ZOOM_OUT);
     }
 
     /**
@@ -689,7 +695,7 @@ public class GameOptions {
      * @return int The keycode as defined in Input.Keys
      */
     public int getKeyMap() {
-        return Input.Keys.valueOf(keyMapName);
+        return Input.Keys.valueOf(keyNames.get(Binding.MAP));
     }
 
     /**
@@ -698,11 +704,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyMapName() {
-        return keyMapName;
+        return keyNames.get(Binding.MAP);
     }
 
     public void setKeyMapName(String keyMapName) {
-        this.keyMapName = keyMapName;
+        keyNames.put(Binding.MAP, keyMapName);
     }
 
     /**
@@ -711,7 +717,7 @@ public class GameOptions {
      * @return int The keycode as defined in Input.Keys
      */
     public int getKeyInventory() {
-        return Input.Keys.valueOf(keyInventoryName);
+        return Input.Keys.valueOf(keyNames.get(Binding.INVENTORY));
     }
 
     /**
@@ -720,11 +726,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyInventoryName() {
-        return keyInventoryName;
+        return keyNames.get(Binding.INVENTORY);
     }
 
     public void setKeyInventoryName(String keyInventoryName) {
-        this.keyInventoryName = keyInventoryName;
+        keyNames.put(Binding.INVENTORY, keyInventoryName);
     }
 
     /**
@@ -733,7 +739,7 @@ public class GameOptions {
      * @return int The keycode as defined in Input.Keys
      */
     public int getKeyMercenaryInteraction() {
-        return Input.Keys.valueOf(keyMercenaryInteractionName);
+        return Input.Keys.valueOf(keyNames.get(Binding.MERCENARY_INTERACTION));
     }
 
     /**
@@ -742,11 +748,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyMercenaryInterationName() {
-        return keyMercenaryInteractionName;
+        return keyNames.get(Binding.MERCENARY_INTERACTION);
     }
 
     public void setKeyMercenaryInteractionName(String keyMercenaryInteractionName) {
-        this.keyMercenaryInteractionName = keyMercenaryInteractionName;
+        keyNames.put(Binding.MERCENARY_INTERACTION, keyMercenaryInteractionName);
     }
 
     public int getKeyFreeCameraMovement() {
@@ -754,11 +760,11 @@ public class GameOptions {
     }
 
     public String getKeyFreeCameraMovementName() {
-        return keyFreeCameraMovementName;
+        return keyNames.get(Binding.FREE_CAMERA_MOVEMENT);
     }
 
     public void setKeyFreeCameraMovementName(String keyFreeCameraMovementName) {
-        this.keyFreeCameraMovementName = keyFreeCameraMovementName;
+        keyNames.put(Binding.FREE_CAMERA_MOVEMENT, keyFreeCameraMovementName);
     }
 
     /**
@@ -776,11 +782,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyTalkName() {
-        return keyTalkName;
+        return keyNames.get(Binding.TALK);
     }
 
     public void setKeyTalkName(String keyTalkName) {
-        this.keyTalkName = keyTalkName;
+        keyNames.put(Binding.TALK, keyTalkName);
     }
 
     /**
@@ -798,11 +804,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyPauseName() {
-        return keyPauseName;
+        return keyNames.get(Binding.PAUSE);
     }
 
     public void setKeyPauseName(String keyPauseName) {
-        this.keyPauseName = keyPauseName;
+        keyNames.put(Binding.PAUSE, keyPauseName);
     }
 
     /**
@@ -820,11 +826,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyDropName() {
-        return keyDropName;
+        return keyNames.get(Binding.DROP);
     }
 
     public void setKeyDropName(String keyDropName) {
-        this.keyDropName = keyDropName;
+        keyNames.put(Binding.DROP, keyDropName);
     }
 
     /**
@@ -842,11 +848,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeySellMenuName() {
-        return keySellMenuName;
+        return keyNames.get(Binding.SELL);
     }
 
     public void setKeySellMenuName(String keySellMenuName) {
-        this.keySellMenuName = keySellMenuName;
+        keyNames.put(Binding.SELL, keySellMenuName);
     }
 
     /**
@@ -864,11 +870,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyBuyMenuName() {
-        return keyBuyMenuName;
+        return keyNames.get(Binding.BUY);
     }
 
     public void setKeyBuyMenuName(String keyBuyMenuName) {
-        this.keyBuyMenuName = keyBuyMenuName;
+        keyNames.put(Binding.BUY, keyBuyMenuName);
     }
 
     /**
@@ -886,11 +892,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyChangeShipMenuName() {
-        return keyChangeShipMenuName;
+        return keyNames.get(Binding.CHANGE_SHIP);
     }
 
     public void setKeyChangeShipMenuName(String keyChangeShipMenuName) {
-        this.keyChangeShipMenuName = keyChangeShipMenuName;
+        keyNames.put(Binding.CHANGE_SHIP, keyChangeShipMenuName);
     }
 
     /**
@@ -908,11 +914,11 @@ public class GameOptions {
      * @return String The readable name as defined in Input.Keys
      */
     public String getKeyHireShipMenuName() {
-        return keyHireShipMenuName;
+        return keyNames.get(Binding.HIRE_SHIP);
     }
 
     public void setKeyHireShipMenuName(String keyHireShipMenuName) {
-        this.keyHireShipMenuName = keyHireShipMenuName;
+        keyNames.put(Binding.HIRE_SHIP, keyHireShipMenuName);
     }
 
     public int getControllerAxisShoot() {

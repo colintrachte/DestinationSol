@@ -21,6 +21,7 @@ import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
+import org.destinationsol.Const;
 import org.destinationsol.GameOptions;
 import org.destinationsol.modules.FacadeModuleConfig;
 import org.destinationsol.SolApplication;
@@ -42,17 +43,15 @@ import java.awt.Graphics2D;
 import java.awt.Color;
 import java.awt.SplashScreen;
 import java.awt.Rectangle;
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.nio.charset.Charset;
+import java.io.UncheckedIOException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -64,6 +63,7 @@ import java.util.stream.Stream;
  */
 public final class SolDesktop {
 
+    private static final Path DEV_RESOURCES = Path.of("engine", "src", "main", "resources");
     private static Logger logger = LoggerFactory.getLogger(SolDesktop.class);
 
     /**
@@ -120,7 +120,7 @@ public final class SolDesktop {
         if (DebugOptions.DEV_ROOT_PATH == null) {
             applicationConfig.setWindowIcon(Files.FileType.Internal, "icon.png");
         } else {
-            applicationConfig.setWindowIcon(Files.FileType.Absolute, DebugOptions.DEV_ROOT_PATH + "/icon.png");
+            applicationConfig.setWindowIcon(Files.FileType.Absolute, DEV_RESOURCES.resolve("icon.png").toAbsolutePath().toString());
         }
 
         handleCrashReporting(argv);
@@ -151,13 +151,36 @@ public final class SolDesktop {
     private static void handleDevBuild(Lwjgl3ApplicationConfiguration applicationConfig) {
         boolean devBuild = java.nio.file.Files.exists(Paths.get("devBuild"));
         if (devBuild) {
-            DebugOptions.DEV_ROOT_PATH = "engine/src/main/resources/"; // Lets the game run from source without a tweaked working directory
+            // Run from source without a tweaked working directory. Keep writable data out of the classpath.
+            Path data = Path.of("desktop", "run");
+            try {
+                prepareDevData(DEV_RESOURCES, data);
+            } catch (IOException e) {
+                throw new UncheckedIOException("Cannot initialize development saves in " + data, e);
+            }
+            DebugOptions.DEV_ROOT_PATH = data.toString() + File.separator;
             applicationConfig.useVsync(false); // Setting to false disables vertical sync
             //The LWJGL3 backend does not support FPS throttling in the foreground
             //applicationConfig.foregroundFPS = 100; // Use 0 to disable foreground fps throttling
             //applicationConfig.backgroundFPS = 10; // Use 0 to disable background fps throttling
             applicationConfig.setIdleFPS(10);
         }
+    }
+
+    static void prepareDevData(Path resources, Path data) throws IOException {
+        // Import once as a set. Never resurrect deleted saves or overwrite newer files.
+        if (java.nio.file.Files.isDirectory(data)) {
+            return;
+        }
+        Path staging = java.nio.file.Files.createTempDirectory(data.getParent(), ".save-import-");
+        for (String name : List.of(GameOptions.FILE_NAME, Const.SAVE_FILE_NAME, Const.WORLD_SAVE_FILE_NAME,
+                Const.MERC_SAVE_FILE, Const.ENTITY_SAVE_FILE)) {
+            Path source = resources.resolve(name);
+            if (java.nio.file.Files.isRegularFile(source)) {
+                java.nio.file.Files.copy(source, staging.resolve(name));
+            }
+        }
+        java.nio.file.Files.move(staging, data);
     }
 
     /**
@@ -253,15 +276,9 @@ public final class SolDesktop {
     private static class MyReader implements SolFileReader {
         @Override
         public String create(String fileName, List<String> lines) {
-            String path = "";
-            if (DebugOptions.DEV_ROOT_PATH != null) {
-                path = DebugOptions.DEV_ROOT_PATH;
-            }
-            path += fileName;
-
-            Path file = Paths.get(path);
+            Path file = dataPath(fileName);
             try {
-                java.nio.file.Files.write(file, lines, Charset.forName("UTF-8"));
+                java.nio.file.Files.write(file, lines);
             } catch (IOException e) {
                 logger.error("Failed to write to file", e);
             }
@@ -270,25 +287,21 @@ public final class SolDesktop {
 
         @Override
         public List<String> read(String fileName) {
-            String path = "";
-            if (DebugOptions.DEV_ROOT_PATH != null) {
-                path = DebugOptions.DEV_ROOT_PATH;
-            }
-            path += fileName;
-
-            ArrayList<String> lines = new ArrayList<>();
-
+            Path file = DebugOptions.DEV_ROOT_PATH != null && fileName.equals("debugOptions.ini")
+                    ? DEV_RESOURCES.resolve(fileName) : dataPath(fileName);
             try {
-                BufferedReader br = new BufferedReader(new FileReader(path));
-                String line;
-                while ((line = br.readLine()) != null) {
-                    lines.add(line);
-                }
-                br.close();
-            } catch (IOException ignore) {
+                return java.nio.file.Files.readAllLines(file);
+            } catch (NoSuchFileException missing) {
+                return List.of();
+            } catch (IOException e) {
+                logger.warn("Failed to read {}", file, e);
+                return List.of();
             }
+        }
 
-            return lines;
+        private Path dataPath(String name) {
+            // The desktop backend uses the working directory before Gdx.files is initialized.
+            return new File(DebugOptions.DEV_ROOT_PATH, name).toPath();
         }
     }
 

@@ -86,10 +86,14 @@ dependencies {
     testImplementation "org.assertj:assertj-core:3.9.0"
 }
 
+// Only package game resources. Older development builds wrote saves and
+// crash logs alongside these files, even though Git ignores them.
+sourceSets.main.resources.include 'org/**', 'icon.png', 'debugOptions.ini', 'log4j2*.xml'
+
 // Adds Resources as parameter for AnnotationProcessor (gather ResourceIndex,
 // also add resource as input for compilejava, for re-gathering ResourceIndex, when resource was changed.
 compileJava {
-    inputs.files sourceSets.main.resources.srcDirs
+    inputs.files sourceSets.main.resources
     options.compilerArgs = ["-Aresource=${sourceSets.main.resources.srcDirs.join(File.pathSeparator)}"]
 }
 compileTestJava {

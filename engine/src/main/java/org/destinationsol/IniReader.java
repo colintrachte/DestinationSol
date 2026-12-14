@@ -24,7 +24,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class IniReader {
@@ -52,14 +54,16 @@ public class IniReader {
     }
 
     public static void write(String fileName, Object... keysVals) {
-        boolean second = false;
-        StringBuilder stringBuilder = new StringBuilder();
-        for (Object value : keysVals) {
-            stringBuilder.append(value.toString());
-            stringBuilder.append(second ? '\n' : '=');
-            second = !second;
+        Map<String, Object> entries = new LinkedHashMap<>();
+        for (int i = 0; i < keysVals.length; i += 2) {
+            entries.put(keysVals[i].toString(), keysVals[i + 1]);
         }
+        write(fileName, entries);
+    }
 
+    static void write(String fileName, Map<String, ?> entries) {
+        StringBuilder stringBuilder = new StringBuilder();
+        entries.forEach((key, value) -> stringBuilder.append(key).append('=').append(value).append('\n'));
         FileHandle file = new FileHandle(new File(SaveManager.getResourcePath(fileName)));
         file.writeString(stringBuilder.toString(), false);
     }

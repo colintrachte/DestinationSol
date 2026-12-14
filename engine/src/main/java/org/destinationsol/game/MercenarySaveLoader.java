@@ -35,12 +35,12 @@ import java.util.List;
 import java.util.Map;
 
 import static java.util.Collections.emptyList;
+import static org.destinationsol.Const.MERC_SAVE_FILE;
 
 /**
  * Loader for mercenary data from a json file in the save directory.
  */
 class MercenarySaveLoader {
-    private static final String MERC_SAVE_FILE = "mercenaries.json";
     private static final float MERCENARY_SHIP_DENSITY = -1f;
     private static final String NODE_HULL = "hull";
     private static final String NODE_ITEMS = "items";

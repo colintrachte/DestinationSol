@@ -38,5 +38,6 @@ public class Const {
 
     public static final String SAVE_FILE_NAME = "prevShip.ini";
     public static final String MERC_SAVE_FILE = "mercenaries.json";
+    public static final String ENTITY_SAVE_FILE = "entity_store.dat";
     public static final String WORLD_SAVE_FILE_NAME = "world.json";
 }

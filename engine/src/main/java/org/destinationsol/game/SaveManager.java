@@ -184,11 +184,8 @@ public class SaveManager {
      * @return The path in the resource folder to the given file
      */
     public static String getResourcePath(String fileName) {
-        if (DebugOptions.DEV_ROOT_PATH != null) {
-            return DebugOptions.DEV_ROOT_PATH + fileName;
-        } else {
-            return Gdx.files.getLocalStoragePath() + "/" + fileName;
-        }
+        String root = DebugOptions.DEV_ROOT_PATH != null ? DebugOptions.DEV_ROOT_PATH : Gdx.files.getLocalStoragePath();
+        return new File(root, fileName).getPath();
     }
 
     /**
