@@ -17,7 +17,10 @@ package org.destinationsol.game;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.GdxRuntimeException;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -82,7 +85,8 @@ public class SaveManager {
                 "x", spawnPosition.x, "y", spawnPosition.y, "waypoints", waypoints, "version", Const.VERSION);
     }
 
-    private static String waypointsToString(ArrayList<Waypoint> waypoints) {
+    // Legacy prevShip.ini format: (x,y)_red,green,blue separated by spaces.
+    static String waypointsToString(List<Waypoint> waypoints) {
         StringBuilder sb = new StringBuilder();
 
         for(Waypoint waypoint : waypoints) {
@@ -97,6 +101,36 @@ public class SaveManager {
         }
 
         return sb.toString();
+    }
+
+    static List<Waypoint> readWaypoints(String saved, TextureAtlas.AtlasRegion texture) {
+        List<Waypoint> waypoints = new ArrayList<>();
+        for (String entry : saved.split("\\s+")) {
+            if (entry.isEmpty()) {
+                continue;
+            }
+            String[] parts = entry.split("_", 2);
+            if (parts.length != 2) {
+                logger.warn("Skipping waypoint without a color");
+                continue;
+            }
+            String[] rgb = parts[1].split(",", -1);
+            if (rgb.length != 3) {
+                logger.warn("Skipping waypoint with invalid color");
+                continue;
+            }
+            Vector2 position;
+            Color color;
+            try {
+                position = new Vector2().fromString(parts[0]);
+                color = new Color(Float.parseFloat(rgb[0]), Float.parseFloat(rgb[1]), Float.parseFloat(rgb[2]), 1f);
+            } catch (GdxRuntimeException | NumberFormatException invalid) {
+                logger.warn("Skipping malformed waypoint", invalid);
+                continue;
+            }
+            waypoints.add(new Waypoint(position, color, texture));
+        }
+        return waypoints;
     }
 
     /**

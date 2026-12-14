@@ -15,7 +15,6 @@
  */
 package org.destinationsol.game;
 
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Vector2;
 import org.destinationsol.Const;
 import org.destinationsol.game.faction.Faction;
@@ -60,11 +59,10 @@ class PlayerCreator {
         HullConfig hull = findHullConfig(shipConfig, respawnState);
         logger.debug("Configuring hero: hull='{}', money={}", hull.getInternalName(), money);
         String items = findItems(shipConfig, respawnState);
-        String waypoints = findWaypoints(shipConfig, respawnState);
         boolean giveAmmo = shouldGiveAmmo(respawnState, isNewShip);
         Hero hero = createHero(position, pilot, money, hull, items, giveAmmo, game);
         addAndEquipItems(hero, respawnState, game);
-        addWaypoints(hero, waypoints, respawnState, game);
+        addWaypoints(hero, shipConfig, respawnState, game);
         return hero;
     }
 
@@ -76,24 +74,16 @@ class PlayerCreator {
         itemContainer.markAllAsSeen();
     }
 
-    private void addWaypoints(Hero hero, String waypoints, RespawnState respawnState, SolGame game) {
-        if (waypoints == "") {
-            for (Waypoint waypoint : respawnState.getRespawnWaypoints()) {
-                hero.getWaypoints().add(waypoint);
-            }
+    private void addWaypoints(Hero hero, ShipConfig shipConfig, RespawnState respawnState, SolGame game) {
+        if (!respawnState.getRespawnWaypoints().isEmpty()) {
+            hero.getWaypoints().addAll(respawnState.getRespawnWaypoints());
             return;
         }
-        String[] waypointStrings = waypoints.split(" ");
-
-        for (String string : waypointStrings) {
-            String[] values = string.split("_");
-            if (values[0] == "") {
-                continue;
-            }
-            Vector2 waypointPosition = new Vector2().fromString(values[0]);
-            String[] colors = values[1].split(",");
-            Color color = new Color(Float.valueOf(colors[0]),Float.valueOf(colors[1]),Float.valueOf(colors[2]),1.0f);
-            Waypoint waypoint = new Waypoint(waypointPosition, color, game.getMapDrawer().getWaypointTexture());
+        String saved = shipConfig.getWaypoints();
+        if (saved == null || saved.isBlank()) {
+            return;
+        }
+        for (Waypoint waypoint : SaveManager.readWaypoints(saved, game.getMapDrawer().getWaypointTexture())) {
             hero.addWaypoint(waypoint);
             game.getObjectManager().addObjDelayed(waypoint);
         }
@@ -142,13 +132,6 @@ class PlayerCreator {
             return "";
         }
         return shipConfig.getItems();
-    }
-
-    private String findWaypoints(ShipConfig shipConfig, RespawnState respawnState) {
-        if (!respawnState.getRespawnWaypoints().isEmpty()) {
-            return "";
-        }
-        return shipConfig.getWaypoints();
     }
 
     private HullConfig findHullConfig(ShipConfig shipConfig, RespawnState respawnState) {
