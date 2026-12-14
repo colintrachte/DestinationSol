@@ -15,9 +15,7 @@
  */
 package org.destinationsol.game;
 
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
 import org.destinationsol.assets.Assets;
@@ -49,9 +47,7 @@ public class RubbleTest implements AssetsHelperInitializer, Box2DInitializer {
 
     @BeforeEach
     public void setUp() {
-        GL20 mockGL = new MockGL();
-        Gdx.gl = mockGL;
-        Gdx.gl20 = mockGL;
+        MockGL.install();
         game = Mockito.mock(SolGame.class);
         subject = createRubble();
     }

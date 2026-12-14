@@ -15,7 +15,6 @@
  */
 package org.destinationsol.world.generators;
 
-import com.badlogic.gdx.Gdx;
 import org.destinationsol.assets.sound.OggSoundManager;
 import org.destinationsol.common.SolRandom;
 import org.destinationsol.files.HullConfigManager;
@@ -53,7 +52,7 @@ public abstract class WorldGenerationFixture implements AssetsHelperInitializer,
     void setUpWorld() {
         previousSeed = SolRandom.getSeed();
         SolRandom.setSeed(42);
-        Gdx.gl = Gdx.gl20 = new MockGL();
+        MockGL.install();
         GameColors colors = new GameColors();
         EffectTypes effects = new EffectTypes();
         OggSoundManager sounds = Mockito.mock(OggSoundManager.class);

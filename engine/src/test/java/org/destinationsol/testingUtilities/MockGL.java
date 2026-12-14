@@ -15,6 +15,7 @@
  */
 package org.destinationsol.testingUtilities;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
 
 import java.nio.Buffer;
@@ -28,6 +29,12 @@ import java.nio.IntBuffer;
  * HACK: This whole class is a workaround since the new LWJGL3 backend does not work in headless contexts anymore.
  */
 public class MockGL implements GL20 {
+    public static void install() {
+        GL20 mock = new MockGL();
+        Gdx.gl = mock;
+        Gdx.gl20 = mock;
+    }
+
     @Override
     public void glActiveTexture(int texture) {
 

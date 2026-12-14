@@ -16,10 +16,8 @@
 package org.destinationsol.testingUtilities;
 
 import org.destinationsol.modules.FacadeModuleConfig;
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.headless.HeadlessApplication;
 import com.badlogic.gdx.backends.headless.HeadlessApplicationConfiguration;
-import com.badlogic.gdx.graphics.GL20;
 import org.destinationsol.SolApplication;
 import org.destinationsol.game.DebugOptions;
 import org.destinationsol.game.SolGame;
@@ -28,6 +26,9 @@ import org.terasology.context.Lifetime;
 import org.terasology.gestalt.di.ServiceRegistry;
 import org.terasology.gestalt.module.ModulePathScanner;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 
 public final class InitializationUtilities {
 
@@ -40,11 +41,13 @@ public final class InitializationUtilities {
         if (initialized) {
             return;
         }
+        try {
+            DebugOptions.DEV_ROOT_PATH = Files.createTempDirectory("destinationsol-test-").toString();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
         initialized = true;
-        DebugOptions.DEV_ROOT_PATH = "engine/src/main/resources/";
-        GL20 mockGL = new MockGL();
-        Gdx.gl = mockGL;
-        Gdx.gl20 = mockGL;
+        MockGL.install();
 
         ServiceRegistry serviceRegistry = new ServiceRegistry();
         serviceRegistry
