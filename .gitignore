@@ -12,6 +12,7 @@ modules/*
 modules/**/build.gradle
 !modules/core
 !modules/gravity
+!modules/gravity/build.gradle
 !modules/astro-bodies
 !modules/vfx-vector
 !modules/subprojects.gradle

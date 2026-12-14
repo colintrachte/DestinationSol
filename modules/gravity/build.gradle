@@ -1,0 +1,10 @@
+plugins {
+    id 'destination-sol-module'
+}
+
+dependencies {
+    // Real Box2D (headless + desktop natives) for the gravity integration test.
+    testImplementation "com.badlogicgames.gdx:gdx-backend-headless:$gdxVersion"
+    testImplementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    testImplementation "com.badlogicgames.gdx:gdx-box2d-platform:$gdxVersion:natives-desktop"
+}

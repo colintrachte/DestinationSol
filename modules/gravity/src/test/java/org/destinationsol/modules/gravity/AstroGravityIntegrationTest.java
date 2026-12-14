@@ -9,6 +9,7 @@ import com.badlogic.gdx.physics.box2d.Box2D;
 import com.badlogic.gdx.physics.box2d.CircleShape;
 import com.badlogic.gdx.physics.box2d.FixtureDef;
 import com.badlogic.gdx.physics.box2d.World;
+import com.badlogic.gdx.utils.GdxNativesLoader;
 import org.destinationsol.modules.gravity.systems.AstroGravitySystem;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ public class AstroGravityIntegrationTest {
 
     @BeforeAll
     public static void loadNatives() {
+        GdxNativesLoader.load();
         Box2D.init();
     }
 

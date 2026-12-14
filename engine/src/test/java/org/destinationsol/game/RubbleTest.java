@@ -30,7 +30,6 @@ import org.destinationsol.testsupport.AssetsHelperInitializer;
 import org.destinationsol.testsupport.Box2DInitializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -40,7 +39,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 public class RubbleTest implements AssetsHelperInitializer, Box2DInitializer {
 
@@ -145,10 +143,22 @@ public class RubbleTest implements AssetsHelperInitializer, Box2DInitializer {
         assertTrue(RUBBLE_CONSTANT.receivesGravity());
     }
 
-    @Disabled
     @Test
     public void receiveForce() {
-        fail("Implement this test!");
+        Body body = BodyUtilities.createDummyBody();
+        // The dummy bodies share a world and spawn at the same position.
+        body.getFixtureList().first().setSensor(true);
+        body.getFixtureList().first().setDensity(2f);
+        body.resetMassData();
+        Rubble rubble = new Rubble(body, drawables);
+        rubble.receiveForce(new Vector2(2f, 0f), game, false);
+        rubble.receiveForce(new Vector2(0f, 2f), game, true);
+        body.getWorld().step(0.1f, 6, 2);
+        // Force scales inversely with mass, acceleration does not.
+        Vector2 velocity = rubble.getVelocity().cpy();
+        rubble.onRemove(game);
+        assertEquals(0.1f, velocity.x, 0.001f);
+        assertEquals(0.2f, velocity.y, 0.001f);
     }
 
     @AfterEach

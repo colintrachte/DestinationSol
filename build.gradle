@@ -30,6 +30,11 @@ def destinationSolModules() {
 }
 
 destinationSolModules().forEach { destSolModule ->
+    // Manifest-only modules use the same convention as templates/build.gradle
+    // without writing generated build scripts into the source tree.
+    if (!destSolModule.buildFile.isFile()) {
+        destSolModule.pluginManager.apply('destination-sol-module')
+    }
     destSolModule.configurations.configureEach {
         resolutionStrategy.dependencySubstitution.all { dependency ->
             if (dependency.requested instanceof ModuleComponentSelector && dependency.requested.group == "org.destinationsol.modules") {

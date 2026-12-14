@@ -58,12 +58,6 @@ class module {
     }
 
     def copyInTemplateFiles(File targetDir) {
-        // Copy in the template build.gradle for modules
-        println "In copyInTemplateFiles for module $targetDir.name - copying in a build.gradle then next checking for module.json"
-        File targetBuildGradle = new File(targetDir, 'build.gradle')
-        targetBuildGradle.delete()
-        targetBuildGradle << new File('templates/build.gradle').text
-
         // Copy in the template module.json for modules (if one doesn't exist yet)
         File moduleManifest = new File(targetDir, 'module.json')
         if (!moduleManifest.exists()) {
@@ -73,10 +67,8 @@ class module {
             println "WARNING: the module ${targetDir.name} did not have a module.json! One was created, please review and submit to GitHub"
         }
 
-        // Always use the latest build.gradle
-        File buildGradle = new File(targetDir, 'build.gradle')
-        buildGradle.delete();
-        buildGradle << new File('templates/build.gradle').text
+        // Always use the latest build.gradle template for new modules.
+        refreshGradle(targetDir)
     }
 
     /**
@@ -119,9 +111,11 @@ class module {
             println "$targetDir has no module.json, it must not want a fresh build.gradle"
             return
         }
-        println "In refreshGradle for module $targetDir - copying in a fresh build.gradle"
         File targetBuildGradle = new File(targetDir, 'build.gradle')
-        targetBuildGradle.delete()
-        targetBuildGradle << new File('templates/build.gradle').text
+        // Existing modules can have additional dependencies. Preserve their build files.
+        if (!targetBuildGradle.exists()) {
+            println "Copying the module build.gradle template to $targetDir"
+            targetBuildGradle << new File('templates/build.gradle').text
+        }
     }
 }

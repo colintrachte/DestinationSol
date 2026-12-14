@@ -74,6 +74,7 @@ public class PlayerCreatorTest {
         when(solGame.getGalaxyFiller().getPlayerSpawnPos(any())).thenReturn(galaxySpawnPosition);
         when(shipConfig.getSpawnPos()).thenReturn(shipConfigSpawnPosition);
         when(shipConfig.getWaypoints()).thenReturn("");
+        when(shipConfig.getHull()).thenReturn(mock(HullConfig.class));
         mockShipBuilding();
         when(solGame.isTutorial()).thenReturn(false);
     }

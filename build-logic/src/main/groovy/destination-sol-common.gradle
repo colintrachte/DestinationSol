@@ -11,12 +11,20 @@ javadoc {
     failOnError = false
 }
 
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.5.2'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.5.2'
+    // Gradle 9 no longer supplies the platform launcher; the test JVM needs it explicitly
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.5.2'
+}
+
 test {
+    useJUnitPlatform()
     // ignoreFailures: Specifies whether the build should break when the verifications performed by this task fail.
-    ignoreFailures = true
+    ignoreFailures = false
 
     // showStandardStreams: makes the standard streams (err and out) visible at console when running tests
-    testLogging.showStandardStreams = true
+    testLogging.showStandardStreams = logger.isInfoEnabled()
 
     // Arguments to include while running tests
     jvmArgs '-Xms512m', '-Xmx1024m'

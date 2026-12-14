@@ -17,40 +17,41 @@ configurations {
 dependencies {
     // Config for our code analytics lives in a centralized repo: https://github.com/MovingBlocks/TeraConfig
     codeMetrics("org.terasology.config:codemetrics:1.6.3@zip")
-
-    pmd('net.sourceforge.pmd:pmd-core:7.25.0')
-    pmd('net.sourceforge.pmd:pmd-java:7.25.0')
 }
 
 jacoco {
-    toolVersion = "0.8.5"
+    toolVersion = "0.8.16"
 }
 
 jacocoTestReport {
     dependsOn test // Despite doc saying this should be automatic we need to explicitly add it anyway :-(
     reports {
-        // We only use the .exec report for display in Jenkins and such. More could be enabled if desired.
+        // Keep the .exec report for Jenkins and generate HTML on explicit report requests.
         xml.required = false
         csv.required = false
-        html.required = false
+        html.required = true
     }
 }
 
 checkstyle {
     ignoreFailures = true
+    showViolations = false
     configFile = new File(rootDir, 'config/metrics/checkstyle/checkstyle.xml')
     configProperties.samedir = checkstyle.configFile.parentFile
 }
 
 pmd {
     ignoreFailures = true
-    ruleSetFiles = files("$rootDir/config/metrics/pmd/pmd.xml")
-    // By default, gradle uses both ruleset file AND the rulesets. Override the ruleSets to use only those from the file
-    ruleSets = []
+    // Use Gradle's complete PMD classpath, including the Ant task. The shared
+    // config references retired PMD 6 rulesets. Select their modern categories
+    // directly and override Gradle's default rules to avoid running both sets.
+    toolVersion = '7.25.0'
+    ruleSets = ['category/java/errorprone.xml', 'category/java/bestpractices.xml']
+    consoleOutput = false
 }
 
 spotbugs {
-    toolVersion = '4.0.0'
+    toolVersion = '4.10.5'
     ignoreFailures = true
     excludeFilter = new File(rootDir, "config/metrics/findbugs/findbugs-exclude.xml")
 }
@@ -78,19 +79,20 @@ if (extractMetricsConfig != null) {
     }
 }
 
-spotbugsMain.dependsOn extractMetricsConfig
-pmdMain.dependsOn extractMetricsConfig
-
+// Generated protobuf sources are owned by the compiler.
 tasks.withType(Checkstyle).configureEach {
+    exclude 'org/destinationsol/protobuf/**'
     group = 'Reporting'
     dependsOn extractMetricsConfig
 }
 
 tasks.withType(Pmd).configureEach {
+    exclude 'org/destinationsol/protobuf/**'
     group = 'Reporting'
 }
 
 tasks.withType(SpotBugsTask).configureEach {
+    dependsOn extractMetricsConfig
     group = 'Reporting'
 }
 
