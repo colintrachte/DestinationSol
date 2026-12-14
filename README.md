@@ -68,40 +68,28 @@ Note: You can select either pure keyboard, keyboard + mouse, or controller (in t
 Building and running from source
 --------
 
-You need **Java 11 or newer** (Java 17 recommended). All other dependencies are downloaded automatically by Gradle on first build.
-
-Run all commands from the **project root directory** (where you cloned the project).
+Use **JDK 25** for this fork. The [Gradle daemon](gradle/gradle-daemon-jvm.properties) and [Java compilation](build-logic/src/main/groovy/destination-sol-java.gradle) both target 25. The checked-in wrapper downloads Gradle and dependencies on first use. Run direct wrapper commands from the project root.
 
 ### Quick start (Windows)
 
-Two convenience scripts are included in the project root.
+The batch launchers call the matching PowerShell scripts. You can invoke either by path from another directory.
 
-**1. First-time setup** — checks for Java (installs Java 17 via `winget` if missing), then downloads all Gradle dependencies and compiles the project. Only needed once after a fresh clone:
+| Action | Command Prompt | PowerShell |
+|---|---|---|
+| Compile desktop and engine | `setup.bat` | `.\setup.ps1` |
+| Launch from source | `run.bat` | `.\run.ps1` |
+| Test modules | `test.bat` | `.\test.ps1` |
+| Test modules and engine | `test.bat engine` | `.\test.ps1 -IncludeEngine` |
 
-```
-setup.bat          (Command Prompt)
-.\setup.ps1        (PowerShell)
-```
+Setup checks `JAVA_HOME` and then `PATH`. If Java is absent, setup attempts to install the pinned JDK using `winget`. After installation, reopen the terminal and repeat setup. If Java is installed but Gradle cannot locate the required toolchain, point `JAVA_HOME` at a JDK 25 installation.
 
-> **PowerShell note:** if you see an execution-policy error, run this once and retry:
-> ```
-> Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
-> ```
-
-**2. Launch the game from source:**
-
-```
-run.bat            (Command Prompt)
-.\run.ps1          (PowerShell)
-```
-
-Both scripts print the log file path before launch and remind you to check it if the game exits with an error.
+Use `.\test.ps1 -Rerun` to force execution. For all suites, including desktop, use `.\gradlew.bat test --continue`. The run scripts print the log path and propagate launch failures.
 
 ### Manual steps (Windows, Linux, macOS)
 
 **Verify Java:**
 ```sh
-java -version   # must print version 11 or higher
+java -version   # use JDK 25
 ```
 
 **Download dependencies and compile (first time only):**
@@ -125,30 +113,46 @@ gradlew.bat :desktop:run
 
 ### Logs and crash reports
 
-When running from source, the Gradle run task automatically enables debug-level file logging. Everything at INFO level and above is written to **`destinationsol.log`** in the project root (rolls over at 10 MB, keeps 3 backups). This is the first place to look after any crash.
+When running from source, the Gradle run task automatically enables debug-level file logging. Messages at DEBUG level and above are written to **`destinationsol.log`** in the project root (rolls over at 10 MB, keeps 3 backups). This is the first place to look after any crash.
 
-Unhandled exceptions that reach the top-level crash reporter also write a timestamped `crash-<date>.log` to the same directory.
+The tracked `devBuild` marker enables development mode. Development saves, settings and timestamped `crash-<date>.log` files live in `desktop/run/`, outside the packaged resources and Gradle cleanup directories. On first launch, if this directory is absent, the desktop launcher copies existing saves and settings from `engine/src/main/resources/` and leaves the originals intact. Keep `debugOptions.ini` in the resources directory. Packaged builds still use local storage.
+
+### Modules and verification
+
+Gradle discovers modules under [modules/](modules/) by `module.json` or an explicit build file. Manifest-only modules use [the shared module convention](build-logic/src/main/groovy/destination-sol-module.gradle). Shared JUnit setup lives in [destination-sol-common.gradle](build-logic/src/main/groovy/destination-sol-common.gradle). Gravity declares its Box2D test natives in [its own build file](modules/gravity/build.gradle).
+
+- [Core](modules/core/) contains the base game content.
+- [Astro Bodies](modules/astro-bodies/) draws decorative rocks. The engine owns the shared procedural geometry.
+- [Gravity](modules/gravity/) handles orbital forces and Box2D integration.
+- [Vector VFX](modules/vfx-vector/) handles lightning and trails.
+
+Test failures fail the build. `--continue` runs independent tasks so you can see other failures in the same run. Open each project's `build/reports/tests/test/index.html` for details. The build also runs advisory Checkstyle, PMD and SpotBugs analysis. Their reports live under that project's `build/reports/`.
 
 ### Other Gradle tasks
 
 | Task | Command |
 |------|---------|
+| Test all projects | `gradlew test --continue` |
+| Test modules only | `gradlew -p modules test --continue` |
+| Generate engine coverage | `gradlew :engine:jacocoTestReport` |
 | Compile only | `gradlew :desktop:classes` |
 | Build distributable zip (no bundled JRE) | `gradlew :desktop:distZipUnbundledJRE` |
 | Build distributable zip (with bundled JREs) | `gradlew :desktop:distZipBundleJREs` |
+
+The ZIP files appear in `desktop/build/distributions/`. `DestinationSol-unbundled.zip` requires a local Java 25 runtime. From its extracted directory use `java -jar libs/solDesktop.jar` on Windows. `DestinationSol.zip` includes the platform runtimes.
 
 ### Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|
-| `'java' is not recognized` / `java: command not found` | Install Java 17 from [adoptium.net](https://adoptium.net/) and re-open your terminal |
-| Build fails with `UnsupportedClassVersionError` | Your Java is too old — Java 11+ required, Java 17 recommended |
+| `'java' is not recognized` / `java: command not found` | Select an installed JDK 25 using `JAVA_HOME` or run setup on Windows |
+| Build fails with `UnsupportedClassVersionError` | Check the Java launcher and daemon with `gradlew --version` and select JDK 25 |
 | `gradlew: Permission denied` (Linux / macOS) | Run `chmod +x gradlew` first |
 | Game crashes immediately on launch | Open `destinationsol.log` in the project root — the full stack trace is there |
 | Gradle hangs downloading dependencies | Check your internet connection; corporate proxies may need configuring in `~/.gradle/gradle.properties` |
-| `.\setup.ps1` blocked by execution policy | Run `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser` in an admin PowerShell, then retry |
+| `.\setup.ps1` blocked by execution policy | Use `.\gradlew.bat :desktop:classes` directly |
 
-IntelliJ IDEA imports the project automatically when you open the project directory — a pre-configured **Desktop** run configuration is included. Create an empty file named `devBuild` in the project root to tell the engine to load assets directly from source rather than from the compiled output.
+IntelliJ IDEA imports the project automatically when you open the project directory — a pre-configured **Desktop** run configuration is included. Use the project root as the working directory so the launcher can find `devBuild` and `modules/`.
 
 For Android a little extra setup is needed. See instructions [here](https://github.com/MovingBlocks/DestSolAndroid).
 

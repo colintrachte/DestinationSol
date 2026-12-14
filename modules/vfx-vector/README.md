@@ -12,7 +12,7 @@ effects the engine has no equivalent for.
 |------|-----------|------|
 | `LightningPath` / `LightningGeometry` | `draw_lightning_forked.gml` | Recursive, fading, metal-seeking forked lightning. Pure + deterministic. |
 | `TrailRibbon` | `draw_trail.gml` | Tapering triangle-strip ribbon along any path (weapon swipes, comet tails, engine wash). Pure. |
-| `MetalLocator` | the `collision_circle(..., metal, ...)` fork target | Hook for "nearest metallic body"; back it with the `Material` component. |
+| `MetalLocator` | the `collision_circle(..., metal, ...)` fork target | Nearest target lookup in a snapshot of eligible positions. |
 | `VectorEffectsDrawer` | `bm_add` draws | Renders the geometry through the engine's `CommonDrawer` with additive glow. |
 | `components/Trail`, `components/LightningBolt` | the `o_*` objects | ECS data describing an effect on an entity. |
 
@@ -21,16 +21,15 @@ effects the engine has no equivalent for.
 The generators are **pure functions** — no engine types beyond `Vector2`, no GL,
 deterministic given a `Random`. That is what makes them unit-testable
 (`LightningPathTest`, `TrailRibbonTest`) and reproducible from a seed for
-replays. `VectorEffectsDrawer` is the only part that touches rendering, and it
-rides the existing `CommonDrawer` (so there is no second render pipeline).
+replays. `VectorEffectsDrawer` and `LightningDrawable` use the existing `CommonDrawer`.
 
 ## Metal-seeking forks
 
 In the original, half of all lightning forks chase the nearest metal via
-`collision_circle`. Here that is the `MetalLocator` interface. The live
-implementation should return the nearest body whose `Material.isMetallic()` is
-true within the radius — i.e. it reuses the `gravity` module's `Material`
-component, so weapons naturally arc toward metal hulls and asteroids.
+`collision_circle`. Here that is the `MetalLocator` interface. Each system selects its own
+targets and gives `MetalLocator.fromSnapshot` a copy of their positions.
+The ambient and hazard effects use asteroids. The projectile effect includes
+ships as well. The VFX module has no dependency on Gravity.
 
 ## Drawing it
 
@@ -43,5 +42,5 @@ texture works for lightning; a soft gradient strip reads best for trails. Use
 
 `VectorEffectsDrawer` logs a throttled heartbeat (≈1 in 120 draws) at DEBUG
 under `org.destinationsol.modules.vfx`, reporting vertex and fork counts. The
-log line for that package is already present in `log4j.properties`; output lands
-in `destinationsol.log`. Set it to INFO to mute.
+development logging configuration is in `engine/src/main/resources/log4j2-debug.xml`.
+To mute those messages, set the package level to INFO there.

@@ -33,15 +33,14 @@ for the stability properties it guarantees.
 | `systems/AstroGravitySystem.java` | Per-tick system: builds wells from planets/suns, pulls affected bodies. |
 | `components/Material.java` | `organic / metallic / ectenic` blend + density. |
 | `components/GravityAffected.java` | Marker: this entity falls toward wells. |
-| `components/GravitySource.java` | Marker: this entity *is* a well. |
+| `components/GravitySource.java` | Marker for potential additional wells. The current system gathers planets and suns. |
 
 ## Wiring it in
 
-`AstroGravitySystem` implements the engine's `UpdateAwareSystem`. Register it in
-the engine's update-system set the same way the engine registers its own (see
-`SolGame`). It then runs fully self-contained against the live Box2D world, so
-it affects both the legacy `SolObject` asteroids and the newer ECS asteroid
-entities.
+When the module is enabled, `SolGame` discovers `AstroGravitySystem` through
+`@RegisterUpdateSystem`. It runs after the default systems against the live
+Box2D world. The integration tests exercise velocity, mass independence and
+the cutoff with real dynamic bodies.
 
 By default it pulls **asteroids** and anything carrying `GravityAffected`.
 The player ship is intentionally left out so basic flight feels unchanged; add a
