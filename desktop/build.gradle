@@ -96,7 +96,7 @@ tasks.register('libsDist', Sync) {
 
 tasks.register('distUnbundledJRE', Sync) {
     description = "Creates an application package without any bundled JRE."
-    group 'Distribution'
+    group = 'Distribution'
     from(copyLaunchers)
     from(libsDist) { into 'libs' }
     from(moduleDist) { into 'modules' }
@@ -105,7 +105,7 @@ tasks.register('distUnbundledJRE', Sync) {
 
 tasks.register('distBundleJREs', Sync) {
     description = "Creates an application package with a bundled JRE."
-    group 'Distribution'
+    group = 'Distribution'
     from distUnbundledJRE
     dependsOn downloadJreAll
     from bundledRuntimes
@@ -114,14 +114,14 @@ tasks.register('distBundleJREs', Sync) {
 
 tasks.register('distZipUnbundledJRE', Zip) {
     description = "Creates an application package and zip archive without any bundled JRE."
-    group 'Distribution'
+    group = 'Distribution'
     from distUnbundledJRE
     archiveFileName = "DestinationSol-unbundled.zip"
 }
 
 tasks.register('distZipBundleJREs', Zip) {
     description = "Creates an application package and zip archive with a bundled JRE."
-    group 'Distribution'
+    group = 'Distribution'
     from distBundleJREs
     archiveFileName = "DestinationSol.zip"
 }

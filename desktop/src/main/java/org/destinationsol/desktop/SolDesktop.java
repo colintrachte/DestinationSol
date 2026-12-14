@@ -172,7 +172,7 @@ public final class SolDesktop {
         if (java.nio.file.Files.isDirectory(data)) {
             return;
         }
-        Path staging = java.nio.file.Files.createTempDirectory(data.getParent(), ".save-import-");
+        Path staging = java.nio.file.Files.createTempDirectory(data.resolveSibling("."), ".save-import-");
         for (String name : List.of(GameOptions.FILE_NAME, Const.SAVE_FILE_NAME, Const.WORLD_SAVE_FILE_NAME,
                 Const.MERC_SAVE_FILE, Const.ENTITY_SAVE_FILE)) {
             Path source = resources.resolve(name);
@@ -287,7 +287,7 @@ public final class SolDesktop {
 
         @Override
         public List<String> read(String fileName) {
-            Path file = DebugOptions.DEV_ROOT_PATH != null && fileName.equals("debugOptions.ini")
+            Path file = DebugOptions.DEV_ROOT_PATH != null && "debugOptions.ini".equals(fileName)
                     ? DEV_RESOURCES.resolve(fileName) : dataPath(fileName);
             try {
                 return java.nio.file.Files.readAllLines(file);
