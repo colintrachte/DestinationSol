@@ -76,7 +76,6 @@ public class PlayerCreatorTest {
         when(shipConfig.getWaypoints()).thenReturn("");
         when(shipConfig.getHull()).thenReturn(mock(HullConfig.class));
         mockShipBuilding();
-        when(solGame.isTutorial()).thenReturn(false);
     }
 
     private void mockShipBuilding() {
@@ -143,11 +142,13 @@ public class PlayerCreatorTest {
 
     @Test
     public void testUseRespawnMoneyIfNotZero() {
-        solGame.isTutorial(); // This is here purely for the side effects, as this is the only test that doesn't call isTutorial.
+        // Respawn money short-circuits the tutorial check. Verify that behavior
+        // directly instead of calling isTutorial just to consume a shared stub.
         float respawnMoney = 42f;
         respawnState.setRespawnMoney(respawnMoney);
         playerCreator.createPlayer(shipConfig, false, respawnState, solGame, false, false);
         verifyBuildNewFar(shipConfiguration().withMoney(respawnMoney));
+        verify(solGame, never()).isTutorial();
     }
 
     @Test

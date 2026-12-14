@@ -42,9 +42,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class RubbleTest implements AssetsHelperInitializer, Box2DInitializer {
 
-    private static ArrayList<Drawable> drawables;
+    private ArrayList<Drawable> drawables;
 
-    private static SolObject RUBBLE_CONSTANT;
+    private SolObject subject;
     private SolGame game;
 
     @BeforeEach
@@ -53,10 +53,10 @@ public class RubbleTest implements AssetsHelperInitializer, Box2DInitializer {
         Gdx.gl = mockGL;
         Gdx.gl20 = mockGL;
         game = Mockito.mock(SolGame.class);
-        RUBBLE_CONSTANT = createRubble();
+        subject = createRubble();
     }
 
-    private static SolObject createRubble() {
+    private SolObject createRubble() {
         drawables = new ArrayList<>(1);
         drawables.add(new RectSprite(Assets.listTexturesMatching("engine:rubble_.*").get(0), 1, 1, 1, new Vector2(), DrawableLevel.PART_FG_0, 0, 0, Color.WHITE, false));
         return new Rubble(BodyUtilities.createDummyBody(), drawables);
@@ -66,25 +66,25 @@ public class RubbleTest implements AssetsHelperInitializer, Box2DInitializer {
     public void getPosition() {
         // Default position of dummy bodies is (1f, 0f)
         // Epsilon testing because of float accuracy
-        assertTrue(RUBBLE_CONSTANT.getPosition().epsilonEquals(1f, 0f, 0.01f));
+        assertTrue(subject.getPosition().epsilonEquals(1f, 0f, 0.01f));
     }
 
     @Test
     public void toFarObject() {
         // For performance reasons, rubbles should not persist while offscreen.
         // They are pretty tiny in terms of gameplay, after all, so they don't even need to persist
-        assertNull(RUBBLE_CONSTANT.toFarObject());
+        assertNull(subject.toFarObject());
     }
 
     @Test
     public void getDrawables() {
-        assertEquals(RUBBLE_CONSTANT.getDrawables(), drawables);
+        assertEquals(subject.getDrawables(), drawables);
     }
 
     @Test
     public void getAngle() {
         // 30° is the default angle of dummyBody
-        assertEquals(RUBBLE_CONSTANT.getAngle(), 30f, 0.25f);
+        assertEquals(subject.getAngle(), 30f, 0.25f);
     }
 
     @Test
@@ -93,36 +93,36 @@ public class RubbleTest implements AssetsHelperInitializer, Box2DInitializer {
         body.setLinearVelocity(1f, 2f);
         final Rubble rubble = new Rubble(body, drawables);
         assertTrue(rubble.getVelocity().epsilonEquals(1f, 2f, 0.01f));
-        assertTrue(RUBBLE_CONSTANT.getVelocity().epsilonEquals(0f, 0f, 0.01f));
+        assertTrue(subject.getVelocity().epsilonEquals(0f, 0f, 0.01f));
     }
 
     @Test
     public void handleContact() {
         // Rubbles are not big enough to cause damage or get damage or anything, so this just shouldn't crash
-        RUBBLE_CONSTANT.handleContact(new Rubble(BodyUtilities.createDummyBody(), drawables), 10f, game, new Vector2(0f, 0f));
+        subject.handleContact(new Rubble(BodyUtilities.createDummyBody(), drawables), 10f, game, new Vector2(0f, 0f));
     }
 
     @Test
     public void isMetal() {
         // Rubbles are so tiny that no sound should be played when one hits anything
-        assertNull(RUBBLE_CONSTANT.isMetal());
+        assertNull(subject.isMetal());
     }
 
     @Test
     public void hasBody() {
-        assertTrue(RUBBLE_CONSTANT.hasBody());
+        assertTrue(subject.hasBody());
     }
 
     @Test
     public void update() {
         // Just should not throw exception - all the moving and stuff is handled by body, this has just to exist
-        RUBBLE_CONSTANT.update(game);
+        subject.update(game);
     }
 
     @Test
     public void shouldBeRemoved() {
         // This should persist for as long as seen/loaded
-        assertFalse(RUBBLE_CONSTANT.shouldBeRemoved(game));
+        assertFalse(subject.shouldBeRemoved(game));
     }
 
     @Test
@@ -134,13 +134,13 @@ public class RubbleTest implements AssetsHelperInitializer, Box2DInitializer {
     @Test
     public void receiveDmg() {
         // Rubbles have no health, and thus receiveDamage() just should not crash
-        RUBBLE_CONSTANT.receiveDmg(100, game, null, DmgType.BULLET);
+        subject.receiveDmg(100, game, null, DmgType.BULLET);
     }
 
     @Test
     public void receivesGravity() {
         // When ship is shattered in gravity, its Rubbles should fall to the ground
-        assertTrue(RUBBLE_CONSTANT.receivesGravity());
+        assertTrue(subject.receivesGravity());
     }
 
     @Test
@@ -163,6 +163,6 @@ public class RubbleTest implements AssetsHelperInitializer, Box2DInitializer {
 
     @AfterEach
     public void finish() {
-        RUBBLE_CONSTANT.onRemove(game);
+        subject.onRemove(game);
     }
 }

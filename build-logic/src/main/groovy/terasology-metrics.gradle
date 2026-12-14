@@ -55,14 +55,6 @@ spotbugs {
     ignoreFailures = true
     excludeFilter = new File(rootDir, "config/metrics/findbugs/findbugs-exclude.xml")
 }
-spotbugsMain {
-    reports {
-        xml {
-            required = true
-            outputLocation = layout.buildDirectory.file("reports/spotbugs/main/spotbugs.xml")
-        }
-    }
-}
 
 var extractMetricsConfig = rootProject.tasks.findByName("extractMetricsConfig")
 if (extractMetricsConfig != null) {
@@ -91,7 +83,14 @@ tasks.withType(Pmd).configureEach {
     group = 'Reporting'
 }
 
-tasks.withType(SpotBugsTask).configureEach {
+tasks.withType(SpotBugsTask).configureEach { analysis ->
+    def suite = analysis.name.substring('spotbugs'.length()).toLowerCase(Locale.ROOT)
+    reports {
+        xml {
+            required = true
+            outputLocation = layout.buildDirectory.file("reports/spotbugs/$suite/spotbugs.xml")
+        }
+    }
     dependsOn extractMetricsConfig
     group = 'Reporting'
 }
