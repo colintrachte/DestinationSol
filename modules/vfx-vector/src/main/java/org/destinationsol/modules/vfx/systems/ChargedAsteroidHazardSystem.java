@@ -55,7 +55,6 @@ public class ChargedAsteroidHazardSystem implements UpdateAwareSystem {
 
     private final Color hazardColor = new Color(0.7f, 0.85f, 1f, 1f);
     private final Random rng = new Random();
-    private final List<Vector2> metalSnapshot = new ArrayList<>();
 
     private float charge;
 
@@ -121,25 +120,13 @@ public class ChargedAsteroidHazardSystem implements UpdateAwareSystem {
     }
 
     private void spawnHazardBolt(SolGame game, Vector2 from, Vector2 to) {
-        metalSnapshot.clear();
+        List<Vector2> points = new ArrayList<>();
         for (SolObject obj : game.getObjectManager().getObjects()) {
             if (obj instanceof Asteroid && obj.getPosition().dst(from) <= ARC_RANGE * 2f) {
-                metalSnapshot.add(new Vector2(obj.getPosition()));
+                points.add(new Vector2(obj.getPosition()));
             }
         }
-        List<Vector2> points = new ArrayList<>(metalSnapshot);
-        MetalLocator locator = (x, y, radius) -> {
-            Vector2 best = null;
-            float bestDist = radius;
-            for (Vector2 p : points) {
-                float d = p.dst(x, y);
-                if (d > 0.01f && d < bestDist) {
-                    bestDist = d;
-                    best = p;
-                }
-            }
-            return best;
-        };
+        MetalLocator locator = MetalLocator.fromSnapshot(points);
 
         Vector2 mid = new Vector2(from).add(to).scl(0.5f);
         LightningDrawable bolt = new LightningDrawable(mid, new Vector2(from), new Vector2(to), hazardColor,

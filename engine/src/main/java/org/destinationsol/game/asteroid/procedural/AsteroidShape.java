@@ -52,8 +52,8 @@ public final class AsteroidShape {
         // UVs: map local space [-radius, radius] -> [0, 1].
         float[] uvs = new float[(n + 1) * 2];
         for (int v = 0; v < n + 1; v++) {
-            uvs[v * 2] = clamp01(vertices[v * 2] / (2f * radius) + 0.5f);
-            uvs[v * 2 + 1] = clamp01(vertices[v * 2 + 1] / (2f * radius) + 0.5f);
+            uvs[v * 2] = Math.clamp(vertices[v * 2] / (2f * radius) + 0.5f, 0f, 1f);
+            uvs[v * 2 + 1] = Math.clamp(vertices[v * 2 + 1] / (2f * radius) + 0.5f, 0f, 1f);
         }
 
         // Fan: triangle (center, k, k+1) for each edge, wrapping the last to the first.
@@ -66,9 +66,5 @@ public final class AsteroidShape {
         }
 
         return new RockMesh(perimeter, vertices, uvs, indices, n, radius);
-    }
-
-    private static float clamp01(float v) {
-        return v < 0 ? 0 : (v > 1 ? 1 : v);
     }
 }

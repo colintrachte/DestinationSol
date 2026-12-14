@@ -49,7 +49,7 @@ public final class VectorEffectsDrawer {
         List<Vector2> pts = geo.points;
         for (int i = 1; i < pts.size(); i++) {
             float a = geo.alphas.get(i);
-            tmpColor.set(color.r, color.g, color.b, color.a * clamp01(a));
+            tmpColor.set(color.r, color.g, color.b, color.a * Math.clamp(a, 0f, 1f));
             drawer.drawLine(lineTexture, pts.get(i - 1), pts.get(i), tmpColor, width, true);
         }
         for (LightningGeometry fork : geo.forks) {
@@ -74,9 +74,6 @@ public final class VectorEffectsDrawer {
         drawer.setAdditive(false);
     }
 
-    private static float clamp01(float v) {
-        return v < 0 ? 0 : (v > 1 ? 1 : v);
-    }
 
     // Kept so callers can grab a sensible default glow tint without importing
     // SolColor everywhere.

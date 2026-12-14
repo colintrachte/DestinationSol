@@ -150,18 +150,7 @@ public class WeaponLightningSystem implements UpdateAwareSystem {
                 points.add(new Vector2(obj.getPosition()));
             }
         }
-        return (x, y, radius) -> {
-            Vector2 best = null;
-            float bestDist = radius;
-            for (Vector2 p : points) {
-                float d = p.dst(x, y);
-                if (d > 0.01f && d < bestDist) {
-                    bestDist = d;
-                    best = p;
-                }
-            }
-            return best;
-        };
+        return MetalLocator.fromSnapshot(points);
     }
 
     private SolShip heroShip(SolGame game) {

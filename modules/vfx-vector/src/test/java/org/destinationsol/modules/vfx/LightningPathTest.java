@@ -5,12 +5,24 @@ package org.destinationsol.modules.vfx;
 import com.badlogic.gdx.math.Vector2;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class LightningPathTest {
+
+    @Test
+    void locatorExcludesTheOriginAndRangeBoundaryAndBreaksTiesInOrder() {
+        Vector2 first = new Vector2(0, 2);
+        MetalLocator locator = MetalLocator.fromSnapshot(List.of(
+                new Vector2(0.01f, 0), new Vector2(3, 0), first, new Vector2(-2, 0)));
+        assertNull(locator.nearestMetal(0, 0, 2));
+        assertSame(first, locator.nearestMetal(0, 0, 4));
+    }
 
     @Test
     public void boltEndsExactlyOnTarget() {

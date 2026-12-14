@@ -124,18 +124,7 @@ public class LightningArcSystem implements UpdateAwareSystem {
         for (Asteroid asteroid : nearby) {
             metalPoints.add(new Vector2(asteroid.getPosition()));
         }
-        MetalLocator locator = (x, y, radius) -> {
-            Vector2 best = null;
-            float bestDist = radius;
-            for (Vector2 p : metalPoints) {
-                float d = p.dst(x, y);
-                if (d > 0.01f && d < bestDist) {
-                    bestDist = d;
-                    best = p;
-                }
-            }
-            return best;
-        };
+        MetalLocator locator = MetalLocator.fromSnapshot(metalPoints);
 
         // Intensity swells with charge (0.5 dim .. 1.5 bright) so the crackle pulses.
         float intensity = 0.5f + charge;

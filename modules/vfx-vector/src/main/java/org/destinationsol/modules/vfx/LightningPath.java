@@ -52,7 +52,7 @@ public final class LightningPath {
             float yprev = yy;
 
             float dir = pointDirection(xprev, yprev, x2, y2)
-                    + clamp(tolerance(angleToleranceDeg, rng) + curlDeg, -89f, 89f);
+                    + Math.clamp(tolerance(angleToleranceDeg, rng) + curlDeg, -89f, 89f);
             xx += lengthDirX(segmentLength, dir);
             yy += lengthDirY(segmentLength, dir);
             pathLength = dist(xx, yy, x2, y2);
@@ -119,9 +119,5 @@ public final class LightningPath {
 
     private static float lengthDirY(float len, float dirDeg) {
         return -len * (float) Math.sin(Math.toRadians(dirDeg));
-    }
-
-    private static float clamp(float v, float lo, float hi) {
-        return v < lo ? lo : (v > hi ? hi : v);
     }
 }

@@ -173,13 +173,13 @@ public class LightningDrawable implements Drawable {
             Vector2 p1 = geo.points.get(i);
 
             // wide soft glow (glow colour)
-            tmp.set(glowColor.r, glowColor.g, glowColor.b, clamp01(segAlpha * 0.22f));
+            tmp.set(glowColor.r, glowColor.g, glowColor.b, Math.clamp(segAlpha * 0.22f, 0f, 1f));
             drawer.drawLine(texture, p0, p1, tmp, w * 3.0f, true);
             // mid layer: colour gradient hot -> cool along the bolt
-            lerp(tmp, coreColor, glowColor, t, clamp01(segAlpha * 0.5f));
+            lerp(tmp, coreColor, glowColor, t, Math.clamp(segAlpha * 0.5f, 0f, 1f));
             drawer.drawLine(texture, p0, p1, tmp, w * 1.6f, true);
             // thin bright white core
-            tmp.set(1f, 1f, 1f, clamp01(segAlpha * 1.1f));
+            tmp.set(1f, 1f, 1f, Math.clamp(segAlpha * 1.1f, 0f, 1f));
             drawer.drawLine(texture, p0, p1, tmp, w * 0.55f, true);
         }
         for (LightningGeometry fork : geo.forks) {
@@ -197,7 +197,7 @@ public class LightningDrawable implements Drawable {
             float len = width * (2f + rng.nextFloat() * 6f) * intensity;
             sparkEnd.set(end.x + len * (float) Math.cos(Math.toRadians(ang)),
                     end.y + len * (float) Math.sin(Math.toRadians(ang)));
-            tmp.set(coreColor.r, coreColor.g, coreColor.b, clamp01(boltAlpha * 0.8f));
+            tmp.set(coreColor.r, coreColor.g, coreColor.b, Math.clamp(boltAlpha * 0.8f, 0f, 1f));
             drawer.drawLine(texture, end, sparkEnd, tmp, width * 0.5f, true);
         }
     }
@@ -214,9 +214,5 @@ public class LightningDrawable implements Drawable {
     @Override
     public boolean okToRemove() {
         return life <= 0;
-    }
-
-    private static float clamp01(float v) {
-        return v < 0 ? 0 : (v > 1 ? 1 : v);
     }
 }
