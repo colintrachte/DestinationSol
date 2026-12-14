@@ -25,7 +25,7 @@ import java.util.List;
  *
  * Outside of game, the ui screen usually takes whole area of window space, and only one ui screen is rendered at time.
  * Most notable of the "outside-of-game" ui screens, and the default ui screen presented to player when launching game,
- * is {@link org.destinationsol.menu.MainMenuScreen} During game, {@link org.destinationsol.game.screens.MainGameScreen}
+ * is {@link org.destinationsol.ui.nui.screens.mainMenu.MainMenuScreen} During game, {@link org.destinationsol.game.screens.MainGameScreen}
  * is usually always rendered, and other ui screens are rendered atop of it, normally not taking up the whole window
  * space, rather only its part.
  */
@@ -92,7 +92,7 @@ public interface SolUiScreen {
      * Draws additional images screen might be employing.
      *
      * NOTE: Not to be used for drawing SolUiControls, those should be drawn higher in the stacktrace by calls to their
-     * respective {@link SolUiControl#drawButton(UiDrawer, SolApplication, Color)}.
+     * respective {@link SolUiControl#drawButton(UiDrawer, Color)}.
      *
      * This is called after drawing background ({@link #drawBackground(UiDrawer, SolApplication)}) and SolUiControls,
      * but before text ({@link #drawText(UiDrawer, SolApplication)}).

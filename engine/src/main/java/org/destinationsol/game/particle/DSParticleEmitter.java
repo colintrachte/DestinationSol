@@ -318,7 +318,7 @@ public class DSParticleEmitter {
     /**
      * Returns the sound list of the Particle Emitter
      *
-     * @return List<String> work sounds of the Particle Emitter
+     * @return {@code List<String>} work sounds of the Particle Emitter
      */
     public List<String> getWorkSounds() {
         return workSounds;

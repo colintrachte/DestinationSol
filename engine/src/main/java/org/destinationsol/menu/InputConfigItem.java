@@ -17,7 +17,7 @@
 package org.destinationsol.menu;
 
 /**
- * <h1>Holds Input Mapping Information</h1>
+ * <h2>Holds Input Mapping Information</h2>
  * The InputConfigItem class stores input mapping information including the input name and the key it is assigned to.
  */
 public class InputConfigItem {

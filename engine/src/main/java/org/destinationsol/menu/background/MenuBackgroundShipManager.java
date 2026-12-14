@@ -38,7 +38,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * <h1>Manages background ships for the menu</h1>
+ * <h2>Manages background ships for the menu</h2>
  * Spawns and keeps track of Ships (non-controllable) in the form of {@link org.destinationsol.menu.background.MenuBackgroundObject},
  * which are spawned at the top right corner of the screen and move down gradually to the bottom left corner.
  * These ships can be added by modules by using a 'menuBackgroundShipConfig.json' config file

@@ -23,7 +23,7 @@ import com.badlogic.gdx.physics.box2d.Body;
 import org.destinationsol.ui.UiDrawer;
 
 /**
- * <h1>Base class for all Menu Background Objects</h1>
+ * <h2>Base class for all Menu Background Objects</h2>
  * Contains common data holders required for all background objects.
  */
 public class MenuBackgroundObject {

@@ -72,7 +72,7 @@ public final class MethodCommand extends AbstractCommand {
     }
 
     /**
-     * Registers all available command methods annotated with {@link
+     * Registers all available command methods annotated with {@link Command}.
      */
     public static void registerAvailable(Object provider, Console console, SolGame game, Context context) {
         Set<Method> commandMethods = Sets.newHashSet();

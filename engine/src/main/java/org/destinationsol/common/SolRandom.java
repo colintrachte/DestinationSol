@@ -28,7 +28,7 @@ public class SolRandom {
     private static Random random = new Random();
     
     /**
-     * Returns a seeded random float v such that -minMax <= v < minMax
+     * Returns a seeded random float v such that {@code -minMax <= v < minMax}
      *
      * @param minMax The upper bound (exclusive) for magnitude of the generated number. Must be positive.
      */
@@ -37,7 +37,7 @@ public class SolRandom {
     }
 
     /**
-     * Returns a seeded random float v such that min <= v < max. Min shouldn't equal to max
+     * Returns a seeded random float v such that {@code min <= v < max}. Min shouldn't equal to max
      *
      * @param min The lower bound (inclusive) for magnitude of the generated number.
      * @param max The upper bound (exclusive) for magnitude of the generated number.
@@ -56,7 +56,7 @@ public class SolRandom {
     }
 
     /**
-     * Returns a seeded random int v such that 0 <= v < max.
+     * Returns a seeded random int v such that {@code 0 <= v < max}.
      *
      * @param max The upper bound (exclusive) for magnitude of the generated number. Must be positive.
      */
@@ -65,7 +65,7 @@ public class SolRandom {
     }
 
     /**
-     * Returns a seeded random int v such that max*percentage <= v < max.
+     * Returns a seeded random int v such that {@code max*percentage <= v < max}.
      *
      * @param percentage Ratio of lower bound to upper bound.
      * @param max The upper bound (exclusive) for magnitude of the generated number.
@@ -79,7 +79,7 @@ public class SolRandom {
     }
 
     /**
-     * Returns a seeded random int v such that min <= v <= max
+     * Returns a seeded random int v such that {@code min <= v < max}
      *
      * @param min The lower bound (inclusive) for magnitude of the generated number.
      * @param max The upper bound (exclusive) for magnitude of the generated number.
@@ -89,7 +89,7 @@ public class SolRandom {
     }
     
     /**
-     * Returns a random float v such that -minMax <= v < minMax
+     * Returns a random float v such that {@code -minMax <= v < minMax}
      *
      * @param minMax The upper bound (exclusive) for magnitude of the generated number. Must be positive.
      */
@@ -98,7 +98,7 @@ public class SolRandom {
     }
 
     /**
-     * Returns a random float v such that min <= v < max. Min shouldn't equal to max
+     * Returns a random float v such that {@code min <= v < max}. Min shouldn't equal to max
      *
      * @param min The lower bound (inclusive) for magnitude of the generated number.
      * @param max The upper bound (exclusive) for magnitude of the generated number.
@@ -118,7 +118,7 @@ public class SolRandom {
     }
 
     /**
-     * Returns a random int v such that 0 <= v < max.
+     * Returns a random int v such that {@code 0 <= v < max}.
      *
      * @param max The upper bound (exclusive) for magnitude of the generated number. Must be positive.
      */
@@ -127,7 +127,7 @@ public class SolRandom {
     }
 
     /**
-     * Returns a random int v such that max*percentage <= v < max.
+     * Returns a random int v such that {@code max*percentage <= v < max}.
      *
      * @param percentage The ratio of lower bound to upper bound.
      * @param max The upper bound (exclusive) for magnitude of the generated number. Must be positive.
@@ -141,7 +141,7 @@ public class SolRandom {
     }
 
     /**
-     * Returns a random int v such that min <= v <= max
+     * Returns a random int v such that {@code min <= v < max}
      */
     public static int randomInt(int min, int max) {
         return random.nextInt(max - min) + min;

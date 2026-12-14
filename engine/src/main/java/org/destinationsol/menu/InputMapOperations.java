@@ -32,7 +32,7 @@ public abstract class InputMapOperations extends SolUiBaseScreen {
      * Get the key mappings to display on the input mapping screen.
      *
      * @param gameOptions The options object that contains the key mapping
-     * @return List&lt;InputConfigItem&gt List of input config items
+     * @return {@code List<InputConfigItem>} List of input config items
      */
     public abstract List<InputConfigItem> getItems(GameOptions gameOptions);
 

@@ -33,7 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * <h1>Manages background asteroids for the menu</h1>
+ * <h2>Manages background asteroids for the menu</h2>
  * Spawns and keeps track of Asteroids in the form of {@link org.destinationsol.menu.background.MenuBackgroundObject},
  * with appropriate removal when they've moved offscreen.
  */

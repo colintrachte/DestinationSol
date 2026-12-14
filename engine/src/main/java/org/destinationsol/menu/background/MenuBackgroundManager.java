@@ -25,7 +25,7 @@ import org.destinationsol.ui.UiDrawer;
 import javax.inject.Inject;
 
 /**
- * <h1>General Menu background manager</h1>
+ * <h2>General Menu background manager</h2>
  * Manages menu viewport, world, and the menu world's objects.
  */
 public class MenuBackgroundManager {
