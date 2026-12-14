@@ -85,7 +85,13 @@ public interface AssetsHelperInitializer {
 
     @AfterEach
     default void cleanupAssets() {
-        state.remove();
+        try {
+            if (getApplication() != null) {
+                getApplication().exit();
+            }
+        } finally {
+            state.remove();
+        }
     }
 
 }

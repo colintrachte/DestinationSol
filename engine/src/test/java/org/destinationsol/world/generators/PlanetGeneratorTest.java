@@ -15,114 +15,20 @@
  */
 package org.destinationsol.world.generators;
 
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.physics.box2d.Box2D;
-import org.destinationsol.assets.sound.OggSoundManager;
-import org.destinationsol.files.HullConfigManager;
-import org.destinationsol.game.AbilityCommonConfigs;
-import org.destinationsol.game.GameColors;
-import org.destinationsol.game.WorldConfig;
-import org.destinationsol.game.item.ItemManager;
-import org.destinationsol.game.maze.MazeConfigManager;
-import org.destinationsol.game.particle.EffectTypes;
-import org.destinationsol.game.planet.BeltConfigManager;
-import org.destinationsol.game.planet.PlanetConfigManager;
-import org.destinationsol.game.planet.SolarSystemConfigManager;
-import org.destinationsol.modules.ModuleManager;
-import org.destinationsol.testingUtilities.MockGL;
-import org.destinationsol.testsupport.AssetsHelperInitializer;
-import org.destinationsol.world.GalaxyBuilder;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
-import org.terasology.context.Lifetime;
-import org.terasology.gestalt.di.DefaultBeanContext;
-import org.terasology.gestalt.di.ServiceRegistry;
-
-import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class PlanetGeneratorTest implements AssetsHelperInitializer {
-
-//    private ModuleManager moduleManager;
-    private GalaxyBuilder galaxyBuilder;
-    private GameColors gameColors;
-    private EffectTypes effectTypes;
-    private OggSoundManager soundManager;
-    private AbilityCommonConfigs abilityCommonConfigs;
-    private SolarSystemGenerator solarSystemGenerator;
+public class PlanetGeneratorTest extends WorldGenerationFixture {
     private PlanetGenerator planetGenerator;
-    private DefaultBeanContext context;
 
     @BeforeEach
-    public void setUp() throws Exception {
-        ServiceRegistry registry = new ServiceRegistry();
-
-        setupMockGL();
-
-        ItemManager itemManager = setupItemManager();
-        HullConfigManager hullConfigManager = setupHullConfigManager(itemManager);
-        registry.with(GameColors.class).use(() -> gameColors).lifetime(Lifetime.Singleton);
-        registry.with(ItemManager.class).use(() -> itemManager).lifetime(Lifetime.Singleton);
-        registry.with(HullConfigManager.class).use(() -> hullConfigManager).lifetime(Lifetime.Singleton);
-        registry.with(PlanetConfigManager.class).lifetime(Lifetime.Singleton);
-        registry.with(PlanetConfigManager.class).lifetime(Lifetime.Singleton);
-        registry.with(SolarSystemConfigManager.class).lifetime(Lifetime.Singleton);
-        registry.with(MazeConfigManager.class).lifetime(Lifetime.Singleton);
-        registry.with(BeltConfigManager.class).lifetime(Lifetime.Singleton);
-        registry.with(ModuleManager.class).use(this::getModuleManager).lifetime(Lifetime.Singleton);
-        registry.with(WorldConfig.class).use(WorldConfig::new).lifetime(Lifetime.Singleton);
-        registry.with(GalaxyBuilder.class).lifetime(Lifetime.Singleton);
-
-
-        context = new DefaultBeanContext(registry);
-        context.getBean(MazeConfigManager.class).loadDefaultMazeConfigs();
-        context.getBean(PlanetConfigManager.class).loadDefaultPlanetConfigs();
-        context.getBean(BeltConfigManager.class).loadDefaultBeltConfigs();
-        context.getBean(ModuleManager.class).init();
-
-        galaxyBuilder = context.getBean(GalaxyBuilder.class);
-
-        ArrayList<SolarSystemGenerator> solarSystemGenerators = galaxyBuilder.initializeRandomSolarSystemGenerators();
-        solarSystemGenerator = solarSystemGenerators.get(0);
-        setupSolarSystemGenerator();
-        planetGenerator = (PlanetGenerator) solarSystemGenerators.get(0).getActiveFeatureGenerators().get(1);
-    }
-
-    @AfterEach
-    public void tearDown() throws Exception {
-        context.close();
-    }
-
-    private void setupMockGL() {
-        GL20 mockGL = new MockGL();
-        Gdx.gl = mockGL;
-        Gdx.gl20 = mockGL;
-        Box2D.init();
-    }
-
-
-    private ItemManager setupItemManager() {
-        gameColors = new GameColors();
-        effectTypes = new EffectTypes();
-        soundManager = Mockito.mock(OggSoundManager.class);
-        return new ItemManager(soundManager, effectTypes, gameColors);
-    }
-
-    private HullConfigManager setupHullConfigManager(ItemManager itemManager) {
-        abilityCommonConfigs = new AbilityCommonConfigs(effectTypes, gameColors, soundManager);
-        return new HullConfigManager(itemManager, abilityCommonConfigs);
-    }
-
-    private void setupSolarSystemGenerator() {
-        solarSystemGenerator.initializeRandomDefaultFeatureGenerators(1f);
-        solarSystemGenerator.calculateFeaturePositions();
-        solarSystemGenerator.buildFeatureGenerators();
+    void setUp() {
+        buildDefaultSystem();
+        planetGenerator = features(PlanetGenerator.class).getFirst();
     }
 
     @Test
@@ -152,6 +58,6 @@ public class PlanetGeneratorTest implements AssetsHelperInitializer {
 
     @Test
     void planetHasNonzeroOrbitSpeed() {
-        assertTrue(planetGenerator.getPlanetRotationSpeed() != 0);
+        assertTrue(planetGenerator.getOrbitSolarSystemSpeed() != 0);
     }
 }

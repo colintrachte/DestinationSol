@@ -186,8 +186,7 @@ public abstract class SolarSystemGenerator {
                 //set the outermost orbital to have a MazeGenerator
                 solarSystemOrbitals.get(solarSystemOrbitals.size() - 1).setFeatureGenerator(generator);
                 float angle = SolRandom.seededRandomFloat(MAX_ANGLE_IN_SYSTEM);
-                float distanceToPutMaze = (solarSystemOrbitals.get(solarSystemOrbitals.size() - 1).calculateDistanceFromCenterOfSystemForFeature()
-                        + getRadius()) / 2;
+                float distanceToPutMaze = solarSystemOrbitals.getLast().calculateDistanceFromCenterOfSystemForFeature();
                 SolMath.fromAl(result, angle, distanceToPutMaze);
                 if (isGoodAngle(angle, usedAnglesInSolarSystem, 15)) {
                     result = result.add(position);
