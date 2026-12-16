@@ -64,8 +64,8 @@ public class AstroGravitySystem implements UpdateAwareSystem {
     private static final float SUN_RADIUS_FACTOR = 1.5f;
 
     // A well stops acting past cutoff = radius * CUTOFF_FACTOR. This is the
-    // "maximum distance" argument from math_astrogravity and is what keeps the
-    // cost linear in (bodies * nearby wells) rather than (bodies * all wells).
+    // "maximum distance" argument from math_astrogravity. We still check every
+    // body/well pair, but only nearby wells need the square root and force law.
     private static final float CUTOFF_FACTOR = 8f;
 
     // Reused scratch so the per-frame loop allocates nothing.
@@ -109,7 +109,7 @@ public class AstroGravitySystem implements UpdateAwareSystem {
             }
             affectedCount++;
             float impulse = applyWellsToBody(body, wells, wellCount, FORCE_CONSTANT, timeStep, deltaVelocity);
-            if (impulse > maxImpulse) {
+            if (!Float.isFinite(impulse) || impulse > maxImpulse) {
                 maxImpulse = impulse;
             }
         }
@@ -137,8 +137,12 @@ public class AstroGravitySystem implements UpdateAwareSystem {
             return 0f;
         }
         scratch.scl(body.getMass());
-        body.applyLinearImpulse(scratch, center, true);
-        return scratch.len();
+        float magnitude = scratch.len();
+        // Reporting invalid impulses after sending them to Box2D is too late.
+        if (Float.isFinite(magnitude)) {
+            body.applyLinearImpulse(scratch, center, true);
+        }
+        return magnitude;
     }
 
     // Throttled heartbeat so you can confirm the system is alive and sane in

@@ -47,6 +47,11 @@ dependencies {
 
 tasks.register('run', JavaExec) {
     dependsOn classes
+    // Runtime discovery reads module class directories directly. A normal run
+    // needs current classes, without building distribution archives or running checks.
+    rootProject.destinationSolModules().each { module ->
+        dependsOn "${module.path}:classes"
+    }
     jvmArgs "-splash:${file('src/main/resources/mainMenuLogo.png')}",
             "-Dlog4j.configurationFile=log4j2-debug.xml", "--enable-native-access=ALL-UNNAMED"
     if (System.properties["os.name"].toLowerCase().contains("mac")) {

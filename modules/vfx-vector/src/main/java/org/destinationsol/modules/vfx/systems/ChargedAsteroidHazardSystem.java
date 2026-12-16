@@ -11,9 +11,7 @@ import org.destinationsol.game.SolObject;
 import org.destinationsol.game.UpdateAwareSystem;
 import org.destinationsol.game.asteroid.Asteroid;
 import org.destinationsol.game.attributes.RegisterUpdateSystem;
-import org.destinationsol.game.drawables.Drawable;
 import org.destinationsol.game.drawables.DrawableLevel;
-import org.destinationsol.game.drawables.DrawableObject;
 import org.destinationsol.game.item.Shield;
 import org.destinationsol.game.ship.SolShip;
 import org.destinationsol.modules.vfx.LightningDrawable;
@@ -77,7 +75,7 @@ public class ChargedAsteroidHazardSystem implements UpdateAwareSystem {
 
         Vector2 heroPos = hero.getPosition();
         Asteroid source = nearestAsteroid(game, heroPos);
-        if (source == null || source.getPosition().dst(heroPos) > ARC_RANGE) {
+        if (source == null || source.getPosition().dst2(heroPos) > ARC_RANGE * ARC_RANGE) {
             // Stay charged and ready; fire the moment the hero comes in range.
             charge = CHARGE_TIME;
             return;
@@ -109,7 +107,7 @@ public class ChargedAsteroidHazardSystem implements UpdateAwareSystem {
         float bestDist = Float.MAX_VALUE;
         for (SolObject obj : game.getObjectManager().getObjects()) {
             if (obj instanceof Asteroid) {
-                float d = obj.getPosition().dst(point);
+                float d = obj.getPosition().dst2(point);
                 if (d < bestDist) {
                     bestDist = d;
                     best = (Asteroid) obj;
@@ -122,19 +120,17 @@ public class ChargedAsteroidHazardSystem implements UpdateAwareSystem {
     private void spawnHazardBolt(SolGame game, Vector2 from, Vector2 to) {
         List<Vector2> points = new ArrayList<>();
         for (SolObject obj : game.getObjectManager().getObjects()) {
-            if (obj instanceof Asteroid && obj.getPosition().dst(from) <= ARC_RANGE * 2f) {
+            if (obj instanceof Asteroid && obj.getPosition().dst2(from) <= ARC_RANGE * ARC_RANGE * 4f) {
                 points.add(new Vector2(obj.getPosition()));
             }
         }
         MetalLocator locator = MetalLocator.fromSnapshot(points);
 
         Vector2 mid = new Vector2(from).add(to).scl(0.5f);
-        LightningDrawable bolt = new LightningDrawable(mid, new Vector2(from), new Vector2(to), hazardColor,
+        LightningDrawable bolt = new LightningDrawable(mid, from, to, hazardColor,
                 BOLT_WIDTH, BOLT_LIFE, SEGMENT_LENGTH, ANGLE_TOLERANCE, 0f, 3, locator, rng.nextLong(),
                 1.5f, DrawableLevel.PROJECTILES, true);
 
-        List<Drawable> drawables = new ArrayList<>(1);
-        drawables.add(bolt);
-        game.getObjectManager().addObjDelayed(new DrawableObject(drawables, mid, new Vector2(), null, true, false));
+        bolt.spawn(game);
     }
 }

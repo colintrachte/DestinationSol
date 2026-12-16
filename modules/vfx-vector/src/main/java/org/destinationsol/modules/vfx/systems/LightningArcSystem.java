@@ -4,14 +4,13 @@ package org.destinationsol.modules.vfx.systems;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Vector2;
+import org.destinationsol.game.DebugOptions;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.SolObject;
 import org.destinationsol.game.UpdateAwareSystem;
 import org.destinationsol.game.asteroid.Asteroid;
 import org.destinationsol.game.attributes.RegisterUpdateSystem;
-import org.destinationsol.game.drawables.Drawable;
 import org.destinationsol.game.drawables.DrawableLevel;
-import org.destinationsol.game.drawables.DrawableObject;
 import org.destinationsol.modules.vfx.LightningDrawable;
 import org.destinationsol.modules.vfx.MetalLocator;
 import org.slf4j.Logger;
@@ -27,8 +26,8 @@ import java.util.Random;
 // lightning arc to its nearest neighbour, with forks that chase metal. It is a
 // self-contained module system - @RegisterUpdateSystem means the engine wires it
 // automatically, and it spawns its effect as a normal DrawableObject, so there
-// is no engine edit. Delete this class (or set seekMetalDemo off) once you have
-// confirmed the effect and want lightning driven by real gameplay instead.
+// is no engine edit. Enable asteroidDemos to inspect this effect. Leave it
+// off for normal play, where arcs are driven by actual gameplay events.
 @RegisterUpdateSystem(priority = 2)
 public class LightningArcSystem implements UpdateAwareSystem {
 
@@ -60,6 +59,9 @@ public class LightningArcSystem implements UpdateAwareSystem {
 
     @Override
     public void update(SolGame game, float timeStep) {
+        if (!DebugOptions.ASTEROID_DEMOS || DebugOptions.NO_OBJS) {
+            return;
+        }
         spawnTimer -= timeStep;
         logTimer += timeStep;
         if (spawnTimer > 0) {
@@ -93,7 +95,7 @@ public class LightningArcSystem implements UpdateAwareSystem {
     private void collectNearbyAsteroids(SolGame game, Vector2 cam) {
         nearby.clear();
         for (SolObject obj : game.getObjectManager().getObjects()) {
-            if (obj instanceof Asteroid && obj.getPosition().dst(cam) <= SCAN_RANGE) {
+            if (obj instanceof Asteroid && obj.getPosition().dst2(cam) <= SCAN_RANGE * SCAN_RANGE) {
                 nearby.add((Asteroid) obj);
             }
         }
@@ -106,7 +108,7 @@ public class LightningArcSystem implements UpdateAwareSystem {
             if (a == exclude) {
                 continue;
             }
-            float d = a.getPosition().dst(point);
+            float d = a.getPosition().dst2(point);
             if (d < bestDist) {
                 bestDist = d;
                 best = a;
@@ -128,13 +130,10 @@ public class LightningArcSystem implements UpdateAwareSystem {
 
         // Intensity swells with charge (0.5 dim .. 1.5 bright) so the crackle pulses.
         float intensity = 0.5f + charge;
-        LightningDrawable bolt = new LightningDrawable(mid, new Vector2(a), new Vector2(b), color,
+        LightningDrawable bolt = new LightningDrawable(mid, a, b, color,
                 BOLT_WIDTH, BOLT_LIFE, SEGMENT_LENGTH, ANGLE_TOLERANCE, 0f, 3, locator, rng.nextLong(),
                 intensity, DrawableLevel.PART_FG_1, true);
 
-        List<Drawable> drawables = new ArrayList<>(1);
-        drawables.add(bolt);
-        DrawableObject host = new DrawableObject(drawables, mid, new Vector2(), null, true, false);
-        game.getObjectManager().addObjDelayed(host);
+        bolt.spawn(game);
     }
 }

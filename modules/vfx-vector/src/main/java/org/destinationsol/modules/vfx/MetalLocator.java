@@ -24,12 +24,15 @@ public interface MetalLocator {
     static MetalLocator fromSnapshot(List<Vector2> points) {
         return (x, y, radius) -> {
             Vector2 nearest = null;
-            float bestDistance = radius;
+            if (radius <= 0f) {
+                return null;
+            }
+            float bestDistance2 = radius * radius;
             for (Vector2 point : points) {
-                float distance = point.dst(x, y);
-                if (distance > 0.01f && distance < bestDistance) {
+                float distance2 = point.dst2(x, y);
+                if (distance2 > 0.01f * 0.01f && distance2 < bestDistance2) {
                     nearest = point;
-                    bestDistance = distance;
+                    bestDistance2 = distance2;
                 }
             }
             return nearest;

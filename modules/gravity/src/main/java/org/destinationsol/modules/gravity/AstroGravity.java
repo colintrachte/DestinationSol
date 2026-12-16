@@ -47,9 +47,13 @@ public final class AstroGravity {
                                float k, float radius, float cutoff, float dt) {
         float dx = sourcePos.x - bodyPos.x;
         float dy = sourcePos.y - bodyPos.y;
-        float dist = (float) Math.sqrt(dx * dx + dy * dy);
+        float distance2 = dx * dx + dy * dy;
+        if (distance2 >= cutoff * cutoff || distance2 < 1e-12f) {
+            return;
+        }
+        float dist = (float) Math.sqrt(distance2);
         float accel = accelerationMagnitude(k, radius, dist, cutoff);
-        if (accel == 0f || dist < 1e-6f) {
+        if (accel == 0f) {
             return;
         }
         float scale = accel * dt / dist;

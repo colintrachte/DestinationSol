@@ -11,7 +11,9 @@ import org.destinationsol.game.SolGame;
 import org.destinationsol.game.SolObject;
 import org.destinationsol.game.drawables.Drawable;
 import org.destinationsol.game.drawables.DrawableLevel;
+import org.destinationsol.game.drawables.DrawableObject;
 
+import java.util.List;
 import java.util.Random;
 
 // An in-world lightning bolt rendered through the engine's Drawable pipeline.
@@ -91,6 +93,12 @@ public class LightningDrawable implements Drawable {
         this.rng = new Random(seed);
         this.radius = endA.dst(endB) * 0.5f + segmentLength;
         regenerate();
+    }
+
+    // Standalone effects own a temporary host. The host moves independently
+    // from the positions cached for drawing and fork regeneration.
+    public void spawn(SolGame game) {
+        game.getObjectManager().addObjDelayed(new DrawableObject(List.of(this), position.cpy(), new Vector2(), null, true, false));
     }
 
     private void regenerate() {

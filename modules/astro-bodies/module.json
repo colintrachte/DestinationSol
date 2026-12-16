@@ -2,5 +2,5 @@
     "id" : "astrobodies",
     "version" : "0.1.0",
     "displayName" : "Astro Bodies",
-    "description" : "Procedural asteroid/space-body geometry ported from Astro Gravity: a random-perimeter ring triangulated into a textured mesh, with the same outline reused as exact Box2D collision. Pairs with the gravity and vfx modules."
+    "description" : "Optional wireframe landmarks for the asteroidDemos debug setting. The engine provides textured asteroids, parallax scenery, fractures and collision geometry."
 }

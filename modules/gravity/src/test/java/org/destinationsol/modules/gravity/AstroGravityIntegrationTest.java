@@ -100,6 +100,20 @@ public class AstroGravityIntegrationTest {
     }
 
     @Test
+    public void nonFiniteImpulseIsReportedWithoutCorruptingBody() {
+        World world = newWorld();
+        try {
+            Body body = newDynamicBody(world, 100, 0, 1f);
+            float impulse = AstroGravitySystem.applyWellsToBody(body, wellAt(0, 0, 50f, 400f),
+                    1, Float.NaN, DT, new Vector2());
+            assertTrue(Float.isNaN(impulse));
+            assertEquals(0f, body.getLinearVelocity().len());
+        } finally {
+            world.dispose();
+        }
+    }
+
+    @Test
     public void bodyBeyondCutoffIsUntouched() {
         World world = newWorld();
         Body body = newDynamicBody(world, 1000, 0, 1f);
