@@ -337,6 +337,11 @@ public class DSParticleEmitter {
 
         public void update(SolGame game, SolObject object) {
 
+            // Dormant continuous effects are common on intact rocks. Still tick
+            // one-shot effects and let particles finish after emission stops.
+            if (!working && particleEmitter.isComplete()) {
+                return;
+            }
             maybeSwitchRelativePosition(game);
             Vector2 basePos = object.getPosition();
             float baseAngle = object.getAngle();
@@ -392,11 +397,11 @@ public class DSParticleEmitter {
 
         @Override
         public float getRadius() {
-            Vector3 center = new Vector3();
-            center = boundingBox.getCenter(center);
-            float toCenter = position.dst(center.x, center.y);
-            float radius = boundingBox.getDimensions(center).len() / 2;
-            return radius > 0 ? toCenter + radius : 0;
+            if (particleEmitter.getActiveCount() == 0 || !boundingBox.isValid()) {
+                return 0;
+            }
+            float radius = Vector3.len(boundingBox.getWidth(), boundingBox.getHeight(), boundingBox.getDepth()) / 2;
+            return position.dst(boundingBox.getCenterX(), boundingBox.getCenterY()) + radius;
         }
 
         @Override
@@ -406,7 +411,7 @@ public class DSParticleEmitter {
 
         @Override
         public boolean isEnabled() {
-            return true;
+            return particleEmitter.getActiveCount() > 0;
         }
 
         @Override

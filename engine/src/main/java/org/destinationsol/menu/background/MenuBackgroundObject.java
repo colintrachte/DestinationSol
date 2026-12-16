@@ -16,10 +16,12 @@
 package org.destinationsol.menu.background;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
+import org.destinationsol.Const;
 import org.destinationsol.ui.UiDrawer;
 
 /**
@@ -27,7 +29,8 @@ import org.destinationsol.ui.UiDrawer;
  * Contains common data holders required for all background objects.
  */
 public class MenuBackgroundObject {
-    TextureAtlas.AtlasRegion texture;
+    private final Animation<TextureAtlas.AtlasRegion> animation;
+    private float elapsed;
 
     float scale;
 
@@ -42,7 +45,12 @@ public class MenuBackgroundObject {
     Body body;
 
     public MenuBackgroundObject(TextureAtlas.AtlasRegion texture, float scale, Color tint, Vector2 position, Vector2 velocity, Vector2 origin, float angle, Body body) {
-        this.texture = texture;
+        this(new Animation<>(Float.MAX_VALUE, texture), scale, tint, position, velocity, origin, angle, body);
+    }
+
+    MenuBackgroundObject(Animation<TextureAtlas.AtlasRegion> animation, float scale, Color tint,
+                         Vector2 position, Vector2 velocity, Vector2 origin, float angle, Body body) {
+        this.animation = animation;
         this.scale = scale;
         this.tint = tint;
         this.position = position;
@@ -60,10 +68,11 @@ public class MenuBackgroundObject {
 
     public void update() {
         setParamsFromBody();
+        elapsed += Const.REAL_TIME_STEP;
     }
 
     public void draw(UiDrawer drawer) {
-        drawer.draw(texture, scale, scale, origin.x, origin.y, position.x, position.y, angle, tint);
+        drawer.draw(animation.getKeyFrame(elapsed, true), scale, scale, origin.x, origin.y, position.x, position.y, angle, tint);
     }
 
     public Vector2 getPosition() {

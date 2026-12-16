@@ -167,9 +167,6 @@ public class DrawableManager {
                     }
                 }
             }
-            if (drawableLevel.depth <= 1) {
-                game.drawDebug(drawer, context);
-            }
             if (drawableLevel == DrawableLevel.ATM) {
                 if (!DebugOptions.NO_DRAS) {
                     game.getPlanetManager().drawPlanetCoreHack(game, drawer, context);
@@ -178,6 +175,8 @@ public class DrawableManager {
             }
         }
 
+        // The overlay covers the entire world, independent of the layer count.
+        game.drawDebug(drawer, context);
         if (DebugOptions.DRAW_DRA_BORDERS) {
             for (OrderedMap<Texture, List<Drawable>> map : drawables) {
                 for (List<Drawable> drawables : map.values()) {

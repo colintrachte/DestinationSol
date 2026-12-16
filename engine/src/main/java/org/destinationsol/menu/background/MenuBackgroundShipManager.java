@@ -75,7 +75,8 @@ public class MenuBackgroundShipManager {
 
 
     public void addShip(String urnString) {
-        TextureAtlas.AtlasRegion texture = Assets.getAtlasRegion(urnString);
+        var animation = Assets.getAnimation(urnString);
+        TextureAtlas.AtlasRegion texture = animation.getKeyFrame(0);
         JSONObject rootNode = Validator.getValidatedJSON(urnString, "engine:schemaHullConfig");
 
         JSONObject rigidBodyNode = rootNode.getJSONObject("rigidBody");
@@ -90,7 +91,7 @@ public class MenuBackgroundShipManager {
         Body body = shipMeshLoader.createBody(world, texture, scale, BodyDef.BodyType.KinematicBody, position, angle, 0);
         body.setLinearVelocity(velocity);
         Vector2 origin = shipMeshLoader.getOrigin(texture.name, scale);
-        MenuBackgroundObject ship = new MenuBackgroundObject(texture, scale, SolColor.WHITE, position, velocity, origin.cpy(), angle, body);
+        MenuBackgroundObject ship = new MenuBackgroundObject(animation, scale, SolColor.WHITE, position, velocity, origin.cpy(), angle, body);
         backgroundShips.add(ship);
     }
 

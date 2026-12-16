@@ -46,6 +46,7 @@ import org.destinationsol.world.generators.SolarSystemGenerator;
 
 import javax.inject.Inject;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 public class MapDrawer implements UpdateAwareSystem{
@@ -331,7 +332,9 @@ public class MapDrawer implements UpdateAwareSystem{
 
         List<StarPort.FarStarPort> farPorts = game.getObjectManager().getFarPorts();
         for (StarPort.FarStarPort sp : farPorts) {
-            drawStarPortIcon(drawer, iconSz, sp.getFrom(), sp.getTo());
+            if (sp.getPosition().dst2(viewPos) <= viewDist * viewDist) {
+                drawObjIcon(iconSz, sp.getPosition(), sp.getAngle(), null, null, null, -1, null, starPortTexture, drawer);
+            }
         }
         BeaconHandler bh = game.getBeaconHandler();
         BeaconHandler.Action bhAction = bh.getCurrAction();
@@ -356,37 +359,38 @@ public class MapDrawer implements UpdateAwareSystem{
     }
 
     private void drawStarNodes(GameDrawer drawer, SolGame game, float viewDist, Vector2 viewPos, float starNodeW) {
-        List<SolObject> objs = game.getObjectManager().getObjects();
-        for (SolObject o : objs) {
-            if (!(o instanceof StarPort)) {
-                continue;
-            }
-            Vector2 oPos = o.getPosition();
-            if (viewDist < viewPos.dst(oPos)) {
-                continue;
-            }
-            StarPort sp = (StarPort) o;
-            drawStarNode(drawer, sp.getFromPlanet(), sp.getToPlanet(), starNodeW);
-        }
-
-        List<StarPort.FarStarPort> farPorts = game.getObjectManager().getFarPorts();
-        for (StarPort.FarStarPort sp : farPorts) {
-            Vector2 oPos = sp.getPosition();
-            if (viewDist < viewPos.dst(oPos)) {
-                continue;
-            }
-            if (!sp.isSecondary()) {
-                drawStarNode(drawer, sp.getFrom(), sp.getTo(), starNodeW);
+        // Pair both ends once, including routes with one end in the far simulation.
+        // Nearby ports move to avoid overlap, so predicted positions miss their icons.
+        record Route(Planet from, Planet to) { }
+        var pending = new LinkedHashMap<Route, Vector2>();
+        for (SolObject object : game.getObjectManager().getObjects()) {
+            if (object instanceof StarPort port && !port.isSecondary()) {
+                pending.put(new Route(port.getFromPlanet(), port.getToPlanet()), port.getPosition());
             }
         }
-    }
+        for (var port : game.getObjectManager().getFarPorts()) {
+            if (!port.isSecondary()) {
+                pending.put(new Route(port.getFrom(), port.getTo()), port.getPosition());
+            }
+        }
 
-    private void drawStarNode(GameDrawer drawer, Planet from, Planet to, float starNodeW) {
-        Vector2 pos1 = StarPort.getDesiredPosition(from, to, false);
-        Vector2 pos2 = StarPort.getDesiredPosition(to, from, false);
-        drawer.drawLine(whiteTexture, pos1, pos2, SolColor.UI_LIGHT, starNodeW, true);
-        SolMath.free(pos1);
-        SolMath.free(pos2);
+        float range2 = viewDist * viewDist;
+        while (!pending.isEmpty()) {
+            var entry = pending.pollFirstEntry();
+            Route route = entry.getKey();
+            Vector2 start = entry.getValue();
+            Vector2 end = pending.remove(new Route(route.to(), route.from()));
+            boolean predicted = end == null;
+            if (predicted) {
+                end = StarPort.getDesiredPosition(route.to(), route.from(), false);
+            }
+            if (start.dst2(viewPos) <= range2 || end.dst2(viewPos) <= range2) {
+                drawer.drawLine(whiteTexture, start, end, SolColor.UI_LIGHT, starNodeW, true);
+            }
+            if (predicted) {
+                SolMath.free(end);
+            }
+        }
     }
 
     private void drawNpGround(GameDrawer drawer, SolGame game, float viewDist, Planet np, Vector2 camPos) {
