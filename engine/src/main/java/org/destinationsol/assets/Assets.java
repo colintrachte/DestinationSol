@@ -18,6 +18,7 @@ package org.destinationsol.assets;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import org.destinationsol.assets.music.OggMusic;
 import org.destinationsol.assets.sound.OggSound;
 import org.destinationsol.assets.emitters.Emitter;
@@ -31,6 +32,7 @@ import org.terasology.gestalt.assets.Asset;
 import org.terasology.gestalt.assets.ResourceUrn;
 import org.terasology.gestalt.entitysystem.prefab.Prefab;
 import org.terasology.nui.asset.UIElement;
+import org.terasology.nui.backends.libgdx.LibGDXTexture;
 import org.terasology.nui.skin.UISkin;
 import org.terasology.nui.skin.UISkinAsset;
 
@@ -215,27 +217,31 @@ public abstract class Assets {
     }
 
     public static Animation<TextureAtlas.AtlasRegion> getAnimation(String texturePath) {
-        if (!assetHelper.get(new ResourceUrn(texturePath), DSTexture.class).isPresent()) {
+        var texture = assetHelper.get(new ResourceUrn(texturePath), DSTexture.class);
+        if (texture.isEmpty()) {
             return null;
         }
-
-        String animationPath = texturePath + "Animation";
-        if (!assetHelper.get(new ResourceUrn(animationPath), Json.class).isPresent()) {
+        var metadata = assetHelper.get(new ResourceUrn(texturePath + "Animation"), Json.class);
+        if (metadata.isEmpty()) {
             return new Animation<>(Float.MAX_VALUE, getAtlasRegion(texturePath));
         }
+        return animationFrames(texturePath, texture.get().getTexture(), metadata.get().getJsonValue());
+    }
 
-        Texture originalTexture = getDSTexture(texturePath).getTexture();
-
-        Json animationInfoJson = getJson(animationPath);
-        JSONObject animationInfo = animationInfoJson.getJsonValue();
+    static Animation<TextureAtlas.AtlasRegion> animationFrames(String texturePath, Texture originalTexture, JSONObject animationInfo) {
         int frameWidth = animationInfo.optInt("frameWidth", 256);
         int frameHeight = animationInfo.optInt("frameHeight", 256);
-        int frameCount = animationInfo.optInt("frameCount", 1);
         float framesPerSecond = (float) animationInfo.optDouble("framesPerSecond", 24);
         boolean autoGenerateFrames = animationInfo.optBoolean("autoGenerateFrames", false);
-        TextureAtlas.AtlasRegion[] frames = new TextureAtlas.AtlasRegion[frameCount];
+        if (!Float.isFinite(framesPerSecond) || framesPerSecond <= 0) {
+            throw new IllegalArgumentException("Invalid frame rate for " + texturePath);
+        }
+        TextureAtlas.AtlasRegion[] frames;
         if (autoGenerateFrames) {
-            frameCount = (originalTexture.getWidth() / frameWidth) * (originalTexture.getHeight() / frameHeight);
+            if (frameWidth <= 0 || frameHeight <= 0) {
+                throw new IllegalArgumentException("Invalid frame dimensions for " + texturePath);
+            }
+            int frameCount = (originalTexture.getWidth() / frameWidth) * (originalTexture.getHeight() / frameHeight);
             TextureAtlas.AtlasRegion region = new TextureAtlas.AtlasRegion(originalTexture, 0, 0, frameWidth, frameHeight);
             region.name = texturePath;
             frames = SpriteManager.getSequentialRegions(region, frameCount, frameWidth, frameHeight);
@@ -256,12 +262,27 @@ public abstract class Assets {
                 }
             }
 
-            frames = regions.toArray(frames);
+            // A stale frameCount hint must never pad the animation with nulls.
+            frames = regions.toArray(TextureAtlas.AtlasRegion[]::new);
         }
 
-        animationInfoJson.dispose();
-        Animation<TextureAtlas.AtlasRegion> animation = new Animation<TextureAtlas.AtlasRegion>(1.0f / framesPerSecond, frames);
-        return animation;
+        if (frames.length == 0) {
+            throw new IllegalArgumentException("No animation frames for " + texturePath);
+        }
+        return new Animation<>(1f / framesPerSecond, frames);
+    }
+
+    // World sprites use inverted Y coordinates. Wrap each frame once for NUI
+    // without changing the source regions or copying the backing texture.
+    public static Animation<LibGDXTexture> uiAnimation(Animation<TextureAtlas.AtlasRegion> animation) {
+        var source = animation.getKeyFrames();
+        LibGDXTexture[] frames = new LibGDXTexture[source.length];
+        for (int i = 0; i < frames.length; i++) {
+            TextureRegion frame = new TextureRegion(source[i]);
+            frame.flip(false, frame.isFlipY());
+            frames[i] = new LibGDXTexture(frame);
+        }
+        return new Animation<>(animation.getFrameDuration(), frames);
     }
 
     /**

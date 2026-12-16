@@ -215,11 +215,14 @@ public final class SpriteManager {
      */
     public static TextureAtlas.AtlasRegion[] getSequentialRegions(TextureAtlas.AtlasRegion initialRegion, int regionCount, int sequentialWidth, int sequentialHeight) {
         Texture texture = initialRegion.getTexture();
-        int textureWidth = texture.getWidth();
+        int columns = texture.getWidth() / sequentialWidth;
+        if (columns == 0 || regionCount > columns * (texture.getHeight() / sequentialHeight)) {
+            throw new IllegalArgumentException("Frames exceed sprite sheet " + initialRegion.name);
+        }
         TextureAtlas.AtlasRegion[] regions = new TextureAtlas.AtlasRegion[regionCount];
         for (int i = 0; i < regionCount; i++) {
-            int x = (i * sequentialWidth) % textureWidth;
-            int y = ((i * sequentialWidth) / textureWidth) * sequentialHeight;
+            int x = (i % columns) * sequentialWidth;
+            int y = (i / columns) * sequentialHeight;
             regions[i] = new TextureAtlas.AtlasRegion(texture, x, y, sequentialWidth, sequentialHeight);
             regions[i].flip(false, true);
             regions[i].name = initialRegion.name + " frame " + i;

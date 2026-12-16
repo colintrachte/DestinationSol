@@ -15,6 +15,7 @@
  */
 package org.destinationsol.ui.nui.screens.mainMenu;
 
+import com.badlogic.gdx.graphics.g2d.Animation;
 import org.destinationsol.SolApplication;
 import org.destinationsol.assets.Assets;
 import org.destinationsol.game.ShipConfig;
@@ -28,6 +29,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.terasology.nui.Canvas;
 import org.terasology.nui.backends.libgdx.GDXInputUtil;
+import org.terasology.nui.backends.libgdx.LibGDXTexture;
 import org.terasology.nui.widgets.UIButton;
 import org.terasology.nui.widgets.UIImage;
 
@@ -43,6 +45,9 @@ public class NewShipScreen extends NUIScreenLayer {
     private List<String> shipNames = List.of();
     private Map<String, JSONObject> spawns = Map.of();
     private WorldConfig worldConfig;
+    private UIImage preview;
+    private Animation<LibGDXTexture> previewAnimation;
+    private float previewTime;
 
     @Inject
     public NewShipScreen(SolApplication solApplication, ModuleManager moduleManager) {
@@ -52,6 +57,7 @@ public class NewShipScreen extends NUIScreenLayer {
 
     @Override
     public void initialise() {
+        preview = find("shipPreviewImage", UIImage.class);
         worldConfig = new WorldConfig(moduleManager.getEnvironment());
 
         UIButton systemsButton = find("systemsButton", UIButton.class);
@@ -112,7 +118,8 @@ public class NewShipScreen extends NUIScreenLayer {
 
     private void showSelection() {
         UIButton change = find("startingShipButton", UIButton.class);
-        UIImage preview = find("shipPreviewImage", UIImage.class);
+        previewAnimation = null;
+        previewTime = 0;
         change.setEnabled(!shipNames.isEmpty());
         find("okButton", KeyActivatedButton.class).setEnabled(!shipNames.isEmpty());
         if (shipNames.isEmpty()) {
@@ -124,7 +131,12 @@ public class NewShipScreen extends NUIScreenLayer {
         String ship = shipNames.get(playerSpawnConfigIndex);
         change.setText("Starting Ship: " + ship);
         try {
-            preview.setImage(Assets.getDSTexture(spawns.get(ship).getString("hull")).getUiTexture());
+            var animation = Assets.getAnimation(spawns.get(ship).getString("hull"));
+            if (animation == null) {
+                throw new IllegalArgumentException("Missing hull texture");
+            }
+            previewAnimation = Assets.uiAnimation(animation);
+            preview.setImage(previewAnimation.getKeyFrame(0));
         } catch (RuntimeException e) {
             logger.error("Failed to load ship texture for {}", ship, e);
             preview.setImage(null);
@@ -134,6 +146,10 @@ public class NewShipScreen extends NUIScreenLayer {
     @Override
     public void update(float delta) {
         super.update(delta);
+        if (previewAnimation != null && previewAnimation.getKeyFrames().length > 1) {
+            previewTime += delta;
+            preview.setImage(previewAnimation.getKeyFrame(previewTime, true));
+        }
         solApplication.getMenuBackgroundManager().update();
     }
 
