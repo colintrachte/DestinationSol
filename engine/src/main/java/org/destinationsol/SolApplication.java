@@ -380,6 +380,7 @@ public class SolApplication implements ApplicationListener {
     @Override
     public void dispose() {
         logger.info("Disposing application resources");
+        menuBackgroundManager.close();
         commonDrawer.dispose();
 
         if (solGame != null) {

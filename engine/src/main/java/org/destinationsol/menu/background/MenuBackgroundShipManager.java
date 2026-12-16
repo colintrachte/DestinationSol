@@ -26,7 +26,6 @@ import org.destinationsol.assets.json.Validator;
 import org.destinationsol.common.SolColor;
 import org.destinationsol.common.SolRandom;
 import org.destinationsol.game.CollisionMeshLoader;
-import org.destinationsol.game.drawables.DrawableLevel;
 import org.destinationsol.ui.DisplayDimensions;
 import org.destinationsol.ui.UiDrawer;
 import org.json.JSONArray;
@@ -86,7 +85,9 @@ public class MenuBackgroundShipManager {
         Vector2 position = new Vector2(4f, -4f);
         Vector2 velocity = new Vector2(.5f, 0);
         velocity.rotateDeg(angle);
-        Body body = shipMeshLoader.getBodyAndSprite(world, texture, scale, BodyDef.BodyType.DynamicBody, position, angle, new ArrayList<>(), Float.MAX_VALUE, DrawableLevel.BODIES);
+        // Menu ships follow a set path and deflect the dynamic rocks. A kinematic
+        // body does this without overflowing Box2D's mass and inertia calculations.
+        Body body = shipMeshLoader.createBody(world, texture, scale, BodyDef.BodyType.KinematicBody, position, angle, 0);
         body.setLinearVelocity(velocity);
         Vector2 origin = shipMeshLoader.getOrigin(texture.name, scale);
         MenuBackgroundObject ship = new MenuBackgroundObject(texture, scale, SolColor.WHITE, position, velocity, origin.cpy(), angle, body);
@@ -95,8 +96,14 @@ public class MenuBackgroundShipManager {
 
     public void update() {
         backgroundShips.forEach(ship -> ship.update());
-        backgroundShips.removeIf(ship -> ship.getPosition().y >= 3f);
-        if (backgroundShips.isEmpty()) {
+        backgroundShips.removeIf(ship -> {
+            if (ship.getPosition().y < 3f) {
+                return false;
+            }
+            world.destroyBody(ship.body);
+            return true;
+        });
+        if (backgroundShips.isEmpty() && !availableShips.isEmpty()) {
             //Spawn a random ship
             String nextShipUrn = SolRandom.randomElement(availableShips);
             addShip(nextShipUrn);

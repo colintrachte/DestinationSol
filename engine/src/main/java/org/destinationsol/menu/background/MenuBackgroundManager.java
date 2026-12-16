@@ -28,7 +28,7 @@ import javax.inject.Inject;
  * <h2>General Menu background manager</h2>
  * Manages menu viewport, world, and the menu world's objects.
  */
-public class MenuBackgroundManager {
+public class MenuBackgroundManager implements AutoCloseable {
     public static final float VIEWPORT_HEIGHT = 5f;
 
     private World world;
@@ -52,6 +52,11 @@ public class MenuBackgroundManager {
         asteroidManager.update();
         shipManager.update();
         world.step(Const.REAL_TIME_STEP, 6, 2);
+    }
+
+    @Override
+    public void close() {
+        world.dispose();
     }
 
     public void draw(UiDrawer drawer) {

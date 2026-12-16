@@ -25,7 +25,6 @@ import org.destinationsol.assets.Assets;
 import org.destinationsol.common.SolColorUtil;
 import org.destinationsol.common.SolRandom;
 import org.destinationsol.game.CollisionMeshLoader;
-import org.destinationsol.game.drawables.DrawableLevel;
 import org.destinationsol.ui.DisplayDimensions;
 import org.destinationsol.ui.UiDrawer;
 
@@ -43,7 +42,6 @@ public class MenuBackgroundAsteroidManager {
 
     private List<TextureAtlas.AtlasRegion> availableAsteroidTextures;
     private List<MenuBackgroundObject> backgroundAsteroids;
-    private List<MenuBackgroundObject> retainedBackgroundAsteroids;
 
     private World world;
 
@@ -57,7 +55,6 @@ public class MenuBackgroundAsteroidManager {
 
         availableAsteroidTextures = Assets.listTexturesMatching("engine:asteroid_.*");
         backgroundAsteroids = new ArrayList<>();
-        retainedBackgroundAsteroids = new ArrayList<>();
 
         for (int i = 0; i < NUMBER_OF_ASTEROIDS; i++) {
             backgroundAsteroids.add(buildAsteroid());
@@ -65,21 +62,17 @@ public class MenuBackgroundAsteroidManager {
     }
 
     public void update() {
-        retainedBackgroundAsteroids.clear();
-
-        for (MenuBackgroundObject backgroundObject : backgroundAsteroids) {
+        for (int i = 0; i < backgroundAsteroids.size(); i++) {
+            MenuBackgroundObject backgroundObject = backgroundAsteroids.get(i);
             backgroundObject.update();
 
             boolean isInWidth = Math.abs(backgroundObject.getPosition().x) < MenuBackgroundManager.VIEWPORT_HEIGHT * displayDimensions.getRatio() * 0.8f;
             boolean isInHeight = Math.abs(backgroundObject.getPosition().y) < MenuBackgroundManager.VIEWPORT_HEIGHT * 0.8f;
-            if (isInWidth && isInHeight) {
-                retainedBackgroundAsteroids.add(backgroundObject);
-            } else {
-                retainedBackgroundAsteroids.add(buildAsteroid());
+            if (!isInWidth || !isInHeight) {
+                world.destroyBody(backgroundObject.body);
+                backgroundAsteroids.set(i, buildAsteroid());
             }
         }
-        backgroundAsteroids.clear();
-        backgroundAsteroids.addAll(retainedBackgroundAsteroids);
     }
 
     public void draw(UiDrawer uiDrawer) {
@@ -112,7 +105,7 @@ public class MenuBackgroundAsteroidManager {
             // Spawn from the top or bottom of screen
             boolean fromTop = SolRandom.test(0.5f);
             velocity = new Vector2(SolRandom.randomFloat(0.75f, 2.5f), (fromTop ? 1 : -1) * SolRandom.randomFloat(0.75f, 2.5f));
-            position = new Vector2(SolRandom.randomFloat(-viewportHeight * ratio, viewportHeight * ratio), (fromTop ? -1 : 1) * viewportHeight * 0.8f);
+            position = new Vector2(SolRandom.randomFloat(-viewportHeight * ratio * .8f, viewportHeight * ratio * .8f), (fromTop ? -1 : 1) * viewportHeight * 0.8f);
         }
 
         //Give random rotation to asteroid
@@ -120,7 +113,7 @@ public class MenuBackgroundAsteroidManager {
         float angularVelocity = SolRandom.randomFloat(1.5f);
 
         //Build the final asteroid body
-        Body body = asteroidMeshLoader.getBodyAndSprite(world, texture, size, BodyDef.BodyType.DynamicBody, position, angle, new ArrayList<>(), 10f, DrawableLevel.BODIES);
+        Body body = asteroidMeshLoader.createBody(world, texture, size, BodyDef.BodyType.DynamicBody, position, angle, 10f);
         body.setLinearVelocity(velocity);
         body.setAngularVelocity(angularVelocity);
         MenuBackgroundObject asteroid = new MenuBackgroundObject(texture, size, tint, position, velocity, asteroidMeshLoader.getOrigin(texture.name, size).cpy(), angle, body);

@@ -297,6 +297,16 @@ public class CollisionMeshLoader {
      */
     public Body getBodyAndSprite(World world, TextureAtlas.AtlasRegion tex, float scale, BodyDef.BodyType type,
                                  Vector2 position, float angle, List<Drawable> drawables, float density, DrawableLevel level) {
+        Body body = createBody(world, tex, scale, type, position, angle, density);
+        RectSprite s = SpriteManager.createSprite(tex.name, scale, 0, 0, new Vector2(), level, 0, 0, SolColor.WHITE, false);
+        drawables.add(s);
+
+        return body;
+    }
+
+    // Menu objects draw their own texture and only need the physics body.
+    public Body createBody(World world, TextureAtlas.AtlasRegion tex, float scale, BodyDef.BodyType type,
+                           Vector2 position, float angle, float density) {
         BodyDef bd = new BodyDef();
         bd.type = type;
         bd.angle = angle * MathUtils.degRad;
@@ -315,9 +325,6 @@ public class CollisionMeshLoader {
             body.createFixture(fd);
             fd.shape.dispose();
         }
-
-        RectSprite s = SpriteManager.createSprite(tex.name, scale, 0, 0, new Vector2(), level, 0, 0, SolColor.WHITE, false);
-        drawables.add(s);
 
         return body;
     }
