@@ -71,12 +71,12 @@ public class FactionManager {
      * @param <T> the type of event.
      */
     public <T extends Enum<T> & ReputationEvent> void reportEvent(Faction instigator, Faction target, T event) {
-        Integer targetReputationImpact = target.getReputationImpact(event);
-        if (targetReputationImpact != null) {
-            target.setRelation(instigator, target.getRelation(instigator) + targetReputationImpact);
-        } else {
-            target.setRelation(instigator, target.getRelation(instigator) + event.getDefaultReputationImpact());
-        }
+        target.setRelation(instigator, target.getRelation(instigator) + impact(target, event));
+    }
+
+    private static <T extends Enum<T> & ReputationEvent> int impact(Faction target, T event) {
+        Integer configured = target.getReputationImpact(event);
+        return configured != null ? configured : event.getDefaultReputationImpact();
     }
 
     /**
@@ -90,8 +90,10 @@ public class FactionManager {
      * @param <T> the type of event.
      */
     public <T extends Enum<T> & ReputationEvent> void reportEvent(Faction instigator, Faction target, T event, float damage) {
-        Integer targetReputationImpact = target.getReputationImpact(event);
-        int baseImpact = targetReputationImpact != null ? targetReputationImpact : event.getDefaultReputationImpact();
+        if (!Float.isFinite(damage) || damage <= 0f) {
+            return;
+        }
+        int baseImpact = impact(target, event);
         int scaledImpact = (int)(baseImpact * damage / 5.0f);
         if (scaledImpact == 0 && baseImpact != 0) {
             scaledImpact = baseImpact > 0 ? 1 : -1;
