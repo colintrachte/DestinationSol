@@ -75,6 +75,10 @@ public class AsteroidBuilder {
         return new FarDrawable(List.of(rock), position, new Vector2(), remover, false);
     }
 
+    RockMesh gameplayMesh(float size) {
+        return size > MAX_BALL_SZ ? generate(size, rockRandom) : null;
+    }
+
     private RockMesh generate(float size, Random random) {
         // Procedural silhouette: a jittered-radius perimeter triangulated as a
         // fan from (0,0). Keep the body origin for rendering even if its mass
@@ -134,8 +138,8 @@ public class AsteroidBuilder {
         ArrayList<Drawable> drawables = new ArrayList<>();
         Body body;
         ProceduralAsteroidDrawable rock = null;
-        if (mesh == null && size > MAX_BALL_SZ) {
-            mesh = generate(size, rockRandom);
+        if (mesh == null) {
+            mesh = gameplayMesh(size);
         }
         if (mesh != null) {
             BodyDef bodyDef = new BodyDef();

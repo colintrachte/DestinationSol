@@ -132,6 +132,18 @@ class AsteroidTest implements Box2DInitializer, AssetsHelperInitializer {
     }
 
     @Test
+    void returningRockWaitsForOccupiedPositionToClear() {
+        Asteroid parent = rock(0, 0);
+        FarAsteroid far = (FarAsteroid) parent.toFarObject();
+        parent.onRemove(game);
+        Asteroid blocker = rock(.1f, 0);
+        assertFalse(far.canActivate(game));
+        blocker.onRemove(game);
+        assertTrue(far.canActivate(game));
+        assertSame(mesh(parent), mesh((Asteroid) far.toObject(game)));
+    }
+
+    @Test
     void physicalChipHasClearanceAndBriefPairSpecificGrace() {
         Asteroid parent = rock(0, 0);
         Asteroid other = rock(5, 0);
@@ -153,11 +165,20 @@ class AsteroidTest implements Box2DInitializer, AssetsHelperInitializer {
     @Test
     void obstructedChipFallsBackToAParticle() {
         Asteroid parent = rock(0, 0);
-        rock(1.9f, 0);
+        rock(1.5f, 0);
         parent.receiveDmg(40, game, Vector2.X, DmgType.ENERGY);
         parent.update(game);
         assertFalse(spawned.getFirst().hasBody());
         assertEquals(2, world.getBodyCount());
+    }
+
+    @Test
+    void emptyCornerOfBoundingBoxDoesNotBlockAFragment() {
+        Asteroid parent = rock(0, 0);
+        rock(1.85f, 1.15f);
+        parent.receiveDmg(40, game, Vector2.X, DmgType.ENERGY);
+        parent.update(game);
+        assertTrue(spawned.getFirst().hasBody());
     }
 
     @Test

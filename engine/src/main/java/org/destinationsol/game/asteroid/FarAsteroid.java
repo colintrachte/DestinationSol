@@ -16,11 +16,13 @@
 package org.destinationsol.game.asteroid;
 
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import org.destinationsol.game.FarObject;
 import org.destinationsol.game.RemoveController;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.SolObject;
+import org.destinationsol.game.asteroid.procedural.RockCollision;
 import org.destinationsol.game.asteroid.procedural.RockMesh;
 
 public class FarAsteroid implements FarObject {
@@ -28,7 +30,7 @@ public class FarAsteroid implements FarObject {
     private final float angle;
     private final RemoveController removeController;
     private final float size;
-    private final RockMesh mesh;
+    private RockMesh mesh;
     private final float life;
     private final Vector2 velocity;
     private final float rotationSpeed;
@@ -55,6 +57,17 @@ public class FarAsteroid implements FarObject {
     @Override
     public boolean shouldBeRemoved(SolGame game) {
         return removeController != null && removeController.shouldRemove(position);
+    }
+
+    // A ship or moving rock may have occupied this spot since chunk generation.
+    // Keep the same outline across retries, including any previous cuts.
+    public boolean canActivate(SolGame game) {
+        if (mesh == null) {
+            mesh = game.getAsteroidBuilder().gameplayMesh(size);
+        }
+        var world = game.getObjectManager().getWorld();
+        return mesh == null ? RockCollision.canPlaceBox(world, null, position, size / 2)
+                : RockCollision.canPlace(world, null, mesh, position, angle * MathUtils.degRad);
     }
 
     @Override

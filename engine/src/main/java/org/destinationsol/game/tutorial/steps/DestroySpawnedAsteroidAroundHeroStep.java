@@ -21,6 +21,7 @@ import org.destinationsol.common.SolRandom;
 import org.destinationsol.game.Hero;
 import org.destinationsol.game.SolObject;
 import org.destinationsol.game.asteroid.Asteroid;
+import org.destinationsol.game.asteroid.procedural.RockCollision;
 import org.destinationsol.game.tutorial.steps.wrapper.TrackedSolObjectWrapper;
 
 import javax.inject.Inject;
@@ -71,7 +72,7 @@ public class DestroySpawnedAsteroidAroundHeroStep extends DestroyObjectsStep {
                     hero.getPosition().x + SolRandom.randomFloat(minDistance, minDistance + spawnRadius),
                     hero.getPosition().y + SolRandom.randomFloat(minDistance, minDistance + spawnRadius)
             );
-            if (game.isPlaceEmpty(asteroidPosition, true, .54f)) {
+            if (game.isPlaceEmpty(asteroidPosition, true, .5f + RockCollision.GAP)) {
                 Asteroid asteroid = game.getAsteroidBuilder().buildNew(game, asteroidPosition, Vector2.Zero, 1.0f, null);
                 objects[0] = new TrackedSolObjectWrapper(asteroid);
                 game.getObjectManager().addObjDelayed(asteroid);

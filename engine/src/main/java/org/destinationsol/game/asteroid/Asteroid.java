@@ -50,8 +50,6 @@ public class Asteroid implements SolObject {
     private static final float MIN_BURN_SZ = .3f;
     private static final float SZ_TO_LIFE = 40f;
     private static final float SPD_TO_ATM_DMG = SZ_TO_LIFE * .11f;
-    // Roughly four pixels at the usual space zoom, independent of current zoom.
-    private static final float GAP = .04f;
     private static final float MIN_FRAGMENT_AREA = .04f;
     private static final float SEPARATION_TIME = .05f;
     private static final float DUR = .5f;
@@ -248,15 +246,6 @@ public class Asteroid implements SolObject {
     // burst of fixture pairs. The cut guarantees clearance between the pieces.
     // Query other solid bodies before building either half, including bodies
     // already created this frame but still queued for ObjectManager registration.
-    private boolean clear(Vector2 pos, float radius) {
-        boolean[] free = {true};
-        body.getWorld().QueryAABB(fixture -> {
-            free[0] = fixture.getBody() == body || fixture.isSensor();
-            return free[0];
-        }, pos.x - radius, pos.y - radius, pos.x + radius, pos.y + radius);
-        return free[0];
-    }
-
     private void fracture(SolGame game, boolean destroyed) {
         if (rock == null || size < MIN_CHIP_PARENT_SZ) {
             return;
@@ -269,7 +258,7 @@ public class Asteroid implements SolObject {
             return;
         }
         Vector2 normal = cut.normal().cpy().rotateRad(body.getAngle());
-        Vector2 chipPos = body.getWorldPoint(cut.chip().offset()).cpy().mulAdd(normal, GAP);
+        Vector2 chipPos = body.getWorldPoint(cut.chip().offset()).cpy().mulAdd(normal, RockCollision.GAP);
         Vector2 restPos = body.getWorldPoint(cut.remainder().offset()).cpy();
         RockMesh chip = cut.chip().mesh();
         RockMesh rest = cut.remainder().mesh();
@@ -277,8 +266,9 @@ public class Asteroid implements SolObject {
         float chipSize = size * (float) Math.sqrt(chipFraction);
         float restSize = size * (float) Math.sqrt(1 - chipFraction);
         boolean solidChip = (destroyed || fraction >= .12f) && chip.area() >= MIN_FRAGMENT_AREA
-                && clear(chipPos, chip.radius + GAP);
-        boolean solidRest = destroyed && rest.area() >= MIN_FRAGMENT_AREA && clear(restPos, rest.radius + GAP);
+                && RockCollision.canPlace(body.getWorld(), body, chip, chipPos, body.getAngle());
+        boolean solidRest = destroyed && rest.area() >= MIN_FRAGMENT_AREA
+                && RockCollision.canPlace(body.getWorld(), body, rest, restPos, body.getAngle());
         Object group = new Object();
 
         // Each piece inherits translation and the tangential velocity at its
@@ -336,14 +326,14 @@ public class Asteroid implements SolObject {
     private void throwLoot(SolGame game, SolItem item) {
         // A random offset inside the old asteroid can overlap either new half.
         // Search outward from its center, reserving the loot box's half diagonal.
-        float radius = item.getItemType().sz * .71f + GAP;
+        float radius = item.getItemType().sz * .71f + RockCollision.GAP;
         float angle = SolRandom.randomFloat(360);
         Vector2 lootPosition = new Vector2();
         for (int attempt = 0; attempt < 48; attempt++, angle += 137.5f) {
             float distance = (rock == null ? size / 2 : rock.getRadius()) + radius * (1 + attempt / 6);
             SolMath.fromAl(lootPosition, angle, distance);
             lootPosition.add(position);
-            if (clear(lootPosition, radius)) {
+            if (RockCollision.canPlaceBox(body.getWorld(), body, lootPosition, item.getItemType().sz / 2)) {
                 Vector2 lootVelocity = new Vector2();
                 SolMath.fromAl(lootVelocity, angle, SolRandom.randomFloat(0, Loot.MAX_SPD));
                 lootVelocity.add(velocity);

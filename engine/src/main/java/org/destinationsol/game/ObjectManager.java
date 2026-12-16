@@ -22,6 +22,7 @@ import org.destinationsol.Const;
 import org.destinationsol.common.DebugCol;
 import org.destinationsol.common.SolColor;
 import org.destinationsol.common.SolMath;
+import org.destinationsol.game.asteroid.FarAsteroid;
 import org.destinationsol.game.drawables.Drawable;
 import org.destinationsol.game.drawables.DrawableManager;
 import org.destinationsol.game.drawables.FarDrawable;
@@ -145,6 +146,10 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
                 continue;
             }
             if (isNear(fod, camPos, timeStep)) {
+                if (fo instanceof FarAsteroid asteroid && !asteroid.canActivate(game)) {
+                    fod.delay = .25f;
+                    continue;
+                }
                 SolObject o = fo.toObject(game);
                 // Rarely a far object can produce a null sol object because the instance it references no longer exists.
                 if (o != null) {

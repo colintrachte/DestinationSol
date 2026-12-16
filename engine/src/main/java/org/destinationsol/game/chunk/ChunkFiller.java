@@ -28,6 +28,7 @@ import org.destinationsol.game.RemoveController;
 import org.destinationsol.game.ShipConfig;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.asteroid.FarAsteroid;
+import org.destinationsol.game.asteroid.procedural.RockCollision;
 import org.destinationsol.game.drawables.Drawable;
 import org.destinationsol.game.drawables.DrawableLevel;
 import org.destinationsol.game.drawables.FarDrawable;
@@ -253,7 +254,7 @@ public class ChunkFiller {
             float minSz = forBelt ? MIN_BELT_A_SZ : MIN_SYS_A_SZ;
             float maxSz = forBelt ? MAX_BELT_A_SZ : MAX_SYS_A_SZ;
             float sz = SolRandom.randomFloat(minSz, maxSz);
-            getFreeRndPos(game, chunkCenter, sz / 2 + .04f).ifPresent(asteroidPos -> {
+            getFreeRndPos(game, chunkCenter, sz / 2 + RockCollision.GAP).ifPresent(asteroidPos -> {
                 Vector2 velocity = new Vector2();
                 SolMath.fromAl(velocity, SolRandom.randomFloat(180), MAX_A_SPD);
 

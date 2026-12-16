@@ -2,10 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.destinationsol.game.asteroid.procedural;
 
+import com.badlogic.gdx.math.Intersector;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
+import com.badlogic.gdx.physics.box2d.CircleShape;
 import com.badlogic.gdx.physics.box2d.Fixture;
 import com.badlogic.gdx.physics.box2d.FixtureDef;
 import com.badlogic.gdx.physics.box2d.PolygonShape;
+import com.badlogic.gdx.physics.box2d.World;
+import com.badlogic.gdx.utils.FloatArray;
 
 // Builds exact collision for a procedural rock by attaching one Box2D triangle
 // fixture per fan triangle. Because each triangle is convex (and small), the
@@ -17,7 +22,82 @@ import com.badlogic.gdx.physics.box2d.PolygonShape;
 // fixture is cheaper; switch on size at the call site.
 public final class RockCollision {
 
+    // Roughly four pixels at the usual space zoom, independent of current zoom.
+    public static final float GAP = .04f;
+
     private RockCollision() {
+    }
+
+    // Box2D's broad phase includes padded boxes. A nearby wall or another
+    // fragment can occupy a corner of the box without touching the rock.
+    public static boolean canPlace(World world, Body ignored, RockMesh mesh, Vector2 pos, float angle) {
+        FloatArray outline = new FloatArray(mesh.perimeter.length);
+        Vector2 point = new Vector2();
+        for (int i = 0; i < mesh.perimeter.length; i += 2) {
+            point.set(mesh.perimeter[i], mesh.perimeter[i + 1]).rotateRad(angle).add(pos);
+            outline.add(point.x, point.y);
+        }
+        return canPlace(world, ignored, outline, pos, mesh.radius + GAP);
+    }
+
+    // Loot fixtures are axis-aligned squares at birth. Using the same polygon
+    // test avoids rejecting the whole drop because a padded box grazes it.
+    public static boolean canPlaceBox(World world, Body ignored, Vector2 pos, float halfSize) {
+        FloatArray outline = new FloatArray(8);
+        outline.add(pos.x - halfSize, pos.y - halfSize);
+        outline.add(pos.x + halfSize, pos.y - halfSize);
+        outline.add(pos.x + halfSize, pos.y + halfSize);
+        outline.add(pos.x - halfSize, pos.y + halfSize);
+        return canPlace(world, ignored, outline, pos, halfSize + GAP);
+    }
+
+    private static boolean canPlace(World world, Body ignored, FloatArray outline, Vector2 pos, float radius) {
+        boolean[] free = {true};
+        world.QueryAABB(fixture -> {
+            free[0] = fixture.getBody() == ignored || fixture.isSensor() || !overlaps(outline, fixture);
+            return free[0];
+        }, pos.x - radius, pos.y - radius, pos.x + radius, pos.y + radius);
+        return free[0];
+    }
+
+    private static boolean overlaps(FloatArray outline, Fixture fixture) {
+        Body body = fixture.getBody();
+        if (fixture.getShape() instanceof CircleShape circle) {
+            Vector2 center = body.getWorldPoint(circle.getPosition());
+            return Intersector.isPointInPolygon(outline.items, 0, outline.size, center.x, center.y)
+                    || nearEdge(outline, center.x, center.y, circle.getRadius() + GAP);
+        }
+        if (!(fixture.getShape() instanceof PolygonShape polygon)) {
+            // Edges and chains have no filled interior. Keep the conservative box.
+            return true;
+        }
+        FloatArray other = new FloatArray(2 * polygon.getVertexCount());
+        Vector2 point = new Vector2();
+        for (int i = 0; i < polygon.getVertexCount(); i++) {
+            polygon.getVertex(i, point);
+            Vector2 vertex = body.getWorldPoint(point);
+            if (nearEdge(outline, vertex.x, vertex.y, GAP)) {
+                return true;
+            }
+            other.add(vertex.x, vertex.y);
+        }
+        for (int i = 0; i < outline.size; i += 2) {
+            if (nearEdge(other, outline.items[i], outline.items[i + 1], GAP)) {
+                return true;
+            }
+        }
+        return Intersector.intersectPolygons(outline, other);
+    }
+
+    private static boolean nearEdge(FloatArray polygon, float x, float y, float gap) {
+        float[] p = polygon.items;
+        for (int i = 0; i < polygon.size; i += 2) {
+            int j = (i + 2) % polygon.size;
+            if (Intersector.distanceSegmentPoint(p[i], p[i + 1], p[j], p[j + 1], x, y) < gap) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Box2D accepts up to eight vertices. Use one fixture when the complete
