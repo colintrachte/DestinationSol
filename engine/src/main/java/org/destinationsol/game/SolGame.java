@@ -163,6 +163,7 @@ public class SolGame {
     private SortedMap<Integer, List<UpdateAwareSystem>> onPausedUpdateSystems;
     private SortedMap<Integer, List<UpdateAwareSystem>> updateSystems;
     private boolean isEnding;
+    private Timer.Task autosave;
 
     private EntitySystemManager entitySystemManager;
     private final MainGameScreen mainGameScreen;
@@ -263,15 +264,18 @@ public class SolGame {
             createAndSpawnMercenariesFromSave();
         }
         SolMath.checkVectorsTaken(null);
-        Timer.schedule(new Timer.Task() {
-            @Override
-            public void run() {
-                if (!isTutorial() && !hero.isTranscendent()) {
-                    saveShip();
-//                    Console.getInstance().println("Game saved");
+        if (!isTutorial()) {
+            // The shared libGDX timer outlives a game session. A task already
+            // posted to the render thread may run even after cancellation.
+            autosave = Timer.schedule(new Timer.Task() {
+                @Override
+                public void run() {
+                    if (!isEnding && hero.isAlive() && !hero.isTranscendent()) {
+                        saveCheckpoint();
+                    }
                 }
-            }
-        }, 0, 30);
+            }, 0, 30);
+        }
         gameScreens.consoleScreen.init(this);
         solApplication.getNuiManager().pushScreen(gameScreens.mainGameScreen);
         tutorialManager.ifPresent(TutorialManager::start);
@@ -334,17 +338,21 @@ public class SolGame {
 
     public void onGameEnd(Context context) {
         logger.info("Ending game session, saving state...");
+        if (isEnding) {
+            return;
+        }
         isEnding = true;
+        if (autosave != null) {
+            autosave.cancel();
+            autosave = null;
+        }
         // If the hero tries to exit while dead, respawn them first, then save
         if (hero.isDead()) {
             respawn();
         }
         if (!isTutorial()) {
-            //The ship should have been saved when it entered the star-port
-            if (!hero.isTranscendent()) {
-                saveShip();
-            }
-            SaveManager.saveWorld(worldConfig);
+            // A ship in transit already has a checkpoint from entering the starport.
+            saveCheckpoint();
 
             try {
                 context.get(SerialisationManager.class).serialise();
@@ -363,6 +371,18 @@ public class SolGame {
             logger.error("Error closing object manager", e);
         }
         solApplication.getNuiManager().clearScreens();
+    }
+
+    void saveCheckpoint() {
+        if (isTutorial() || hero.isTranscendent()) {
+            return;
+        }
+        try {
+            saveShip();
+            SaveManager.saveWorld(worldConfig);
+        } catch (java.io.UncheckedIOException e) {
+            logger.error("Could not save game checkpoint", e);
+        }
     }
 
     private void saveShip() {

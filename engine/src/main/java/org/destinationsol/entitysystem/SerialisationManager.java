@@ -18,6 +18,7 @@ package org.destinationsol.entitysystem;
 import com.google.common.collect.Lists;
 import com.google.protobuf.ByteString;
 import org.destinationsol.Const;
+import org.destinationsol.SaveFiles;
 import org.destinationsol.game.SaveManager;
 import org.destinationsol.modules.ModuleManager;
 import org.destinationsol.protobuf.EntityData;
@@ -29,7 +30,6 @@ import org.terasology.gestalt.entitysystem.entity.EntityRef;
 import javax.inject.Inject;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -57,14 +57,14 @@ public final class SerialisationManager {
         EntityData.EntityStore.Builder storeBuilder = EntityData.EntityStore.newBuilder();
         for (EntityRef entity : entityManager.allEntities()) {
             if (entity.getId() == -1) {
-                break;
+                continue;
             }
             EntityData.Entity.Builder entityBuilder = EntityData.Entity.newBuilder();
             entityBuilder.setId(entity.getId());
 
             for (Component component : entity.getAllComponents().values()) {
                 EntityData.Component.Builder componentBuilder = EntityData.Component.newBuilder();
-                componentBuilder.setTypeName(component.getClass().toString().replaceFirst("class ", ""));
+                componentBuilder.setTypeName(component.getClass().getName());
 
                 for (Field field : component.getClass().getDeclaredFields()) {
                     if (Modifier.isStatic(field.getModifiers())) {
@@ -101,7 +101,7 @@ public final class SerialisationManager {
                     EntityData.Field.Builder fieldBuilder = EntityData.Field.newBuilder();
                     fieldBuilder.setName(field.getName());
                     fieldBuilder.setType(field.getType().toString());
-                    fieldBuilder.setValue(ByteString.copyFrom(value.getBytes()));
+                    fieldBuilder.setValue(ByteString.copyFromUtf8(value));
                     componentBuilder.addField(fieldBuilder);
                 }
                 entityBuilder.addComponent(componentBuilder);
@@ -109,15 +109,14 @@ public final class SerialisationManager {
             storeBuilder.addEntity(entityBuilder);
         }
 
-        FileOutputStream output = new FileOutputStream(file);
-        storeBuilder.build().writeTo(output);
-        output.close();
+        SaveFiles.replace(file.toPath(), storeBuilder.build()::writeTo);
     }
 
     public void deserialise() throws IOException, ClassNotFoundException, ReflectiveOperationException {
-        FileInputStream input = new FileInputStream(file);
-        EntityData.EntityStore store = EntityData.EntityStore.parseFrom(input);
-        input.close();
+        EntityData.EntityStore store;
+        try (FileInputStream input = new FileInputStream(file)) {
+            store = EntityData.EntityStore.parseFrom(input);
+        }
 
         for (EntityData.Entity entity : store.getEntityList()) {
             Collection<Component> componentsToAdd = Lists.newArrayList();
@@ -130,7 +129,7 @@ public final class SerialisationManager {
                     Field componentObjectField = componentClass.getDeclaredField(field.getName());
                     componentObjectField.setAccessible(true);
 
-                    String value = new String(field.getValue().toByteArray());
+                    String value = field.getValue().toStringUtf8();
                     switch (field.getType()) {
                     case "double":
                         componentObjectField.set(componentObject, Double.valueOf(value));

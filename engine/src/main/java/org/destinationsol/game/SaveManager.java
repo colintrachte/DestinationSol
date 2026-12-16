@@ -27,11 +27,12 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonParseException;
 import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import org.destinationsol.Const;
 import org.destinationsol.IniReader;
-import org.destinationsol.common.SolRandom;
+import org.destinationsol.SaveFiles;
 import org.destinationsol.files.HullConfigManager;
 import org.destinationsol.game.item.Gun;
 import org.destinationsol.game.item.ItemContainer;
@@ -52,8 +53,8 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -167,8 +168,6 @@ public class SaveManager {
      * @param hero The hero we're dealing with
      */
     private static void writeMercs(Hero hero, HullConfigManager hullConfigManager) {
-        PrintWriter writer;
-
         ItemContainer mercenaries = hero.getMercs();
         logger.debug("Saving mercenaries...");
 
@@ -202,15 +201,10 @@ public class SaveManager {
         String stringToWrite = gson.toJson(jsons);
         logger.debug("Writing {} mercenary/mercenaries to save", jsons.size());
 
-        // Using PrintWriter because it truncates the file if it exists or creates a new one if it doesn't
-        // And truncation is good because we don't want dead mercs respawning
-        try {
-            writer = new PrintWriter(getResourcePath(Const.MERC_SAVE_FILE), "UTF-8");
-            writer.write(stringToWrite);
-            writer.close();
-        } catch (FileNotFoundException | UnsupportedEncodingException e) {
-            logger.error("Could not save mercenaries, " + e.getMessage());
-        }
+        // Always replace the whole list, including an empty one, so dead
+        // mercenaries cannot respawn from the previous checkpoint.
+        SaveFiles.replace(Path.of(getResourcePath(Const.MERC_SAVE_FILE)),
+                output -> output.write(stringToWrite.getBytes(StandardCharsets.UTF_8)));
     }
 
     /**
@@ -283,7 +277,7 @@ public class SaveManager {
      * @param worldConfig the current world configuration.
      */
     public static void saveWorld(WorldConfig worldConfig) {
-        Long seed = SolRandom.getSeed();
+        long seed = worldConfig.getSeed();
         String fileName = SaveManager.getResourcePath(Const.WORLD_SAVE_FILE_NAME);
 
         JsonObject world = new JsonObject();
@@ -314,12 +308,8 @@ public class SaveManager {
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
         String stringToWrite = gson.toJson(world);
 
-        try (PrintWriter writer = new PrintWriter(fileName, "UTF-8")) {
-            writer.write(stringToWrite);
-            logger.debug("Successfully saved the world file");
-        } catch (FileNotFoundException | UnsupportedEncodingException e) {
-            logger.error("Could not save world file", e);
-        }
+        SaveFiles.replace(Path.of(fileName), output -> output.write(stringToWrite.getBytes(StandardCharsets.UTF_8)));
+        logger.debug("Successfully saved the world file");
     }
 
     /**
@@ -328,7 +318,7 @@ public class SaveManager {
     public static Optional<WorldConfig> loadWorld() {
         if (SaveManager.resourceExists(Const.WORLD_SAVE_FILE_NAME)) {
             WorldConfig config = new WorldConfig();
-            try (JsonReader reader = new JsonReader(new FileReader(SaveManager.getResourcePath(Const.WORLD_SAVE_FILE_NAME)))) {
+            try (JsonReader reader = new JsonReader(new FileReader(SaveManager.getResourcePath(Const.WORLD_SAVE_FILE_NAME), StandardCharsets.UTF_8))) {
                 reader.setStrictness(Strictness.LENIENT); // without this it will fail with strange errors
                 JsonObject world = JsonParser.parseReader(reader).getAsJsonObject();
 
@@ -382,8 +372,8 @@ public class SaveManager {
                 return Optional.of(config);
             } catch (FileNotFoundException e) {
                 logger.error("Cannot find world file", e);
-            } catch (IOException e) {
-                // ignore exception
+            } catch (IOException | JsonParseException | IllegalStateException | ClassCastException | NumberFormatException e) {
+                logger.warn("Cannot read saved world configuration", e);
             }
         }
 

@@ -3,16 +3,39 @@ package org.destinationsol.game;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.Vector2;
+import org.destinationsol.SaveFiles;
 import org.destinationsol.ui.Waypoint;
+import org.junit.jupiter.api.io.TempDir;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class SaveManagerTest {
+    @Test
+    void failedSaveKeepsPreviousContentsAndRemovesStagingFile(@TempDir Path directory) throws IOException {
+        Path file = directory.resolve("save with spaces.ini");
+        Files.writeString(file, "previous");
+        assertThrows(UncheckedIOException.class, () -> SaveFiles.replace(file, stream -> {
+            stream.write(42);
+            throw new IOException("simulated write failure");
+        }));
+        assertEquals("previous", Files.readString(file));
+        try (var files = Files.list(directory)) {
+            assertEquals(List.of(file), files.toList());
+        }
+        SaveFiles.replace(file, stream -> stream.write('X'));
+        assertEquals("X", Files.readString(file));
+    }
+
     @Test
     void readsLegacyWaypointsAndPreservesValidNeighbors() {
         TextureAtlas.AtlasRegion texture = mock(TextureAtlas.AtlasRegion.class);

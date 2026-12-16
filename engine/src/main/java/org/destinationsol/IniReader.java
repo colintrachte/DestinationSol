@@ -21,6 +21,8 @@ import org.destinationsol.game.SaveManager;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -64,8 +66,8 @@ public class IniReader {
     static void write(String fileName, Map<String, ?> entries) {
         StringBuilder stringBuilder = new StringBuilder();
         entries.forEach((key, value) -> stringBuilder.append(key).append('=').append(value).append('\n'));
-        FileHandle file = new FileHandle(new File(SaveManager.getResourcePath(fileName)));
-        file.writeString(stringBuilder.toString(), false);
+        SaveFiles.replace(Path.of(SaveManager.getResourcePath(fileName)),
+                output -> output.write(stringBuilder.toString().getBytes(StandardCharsets.UTF_8)));
     }
 
     private void initValueMap(List<String> lines) {
@@ -74,8 +76,8 @@ public class IniReader {
             if (commentStart >= 0) {
                 line = line.substring(0, commentStart);
             }
-            String[] sides = line.split("=");
-            if (sides.length < 2) {
+            String[] sides = line.split("=", 2);
+            if (sides.length < 2 || sides[1].isEmpty()) {
                 continue;
             }
             String key = sides[0].trim();
@@ -92,7 +94,7 @@ public class IniReader {
             return res;
         }
 
-        Collections.addAll(res, file.readString().split("\n"));
+        Collections.addAll(res, file.readString(StandardCharsets.UTF_8.name()).split("\n"));
 
         return res;
     }
