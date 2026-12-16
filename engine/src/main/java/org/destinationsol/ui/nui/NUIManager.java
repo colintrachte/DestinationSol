@@ -23,6 +23,7 @@ import org.destinationsol.SolApplication;
 import org.destinationsol.assets.Assets;
 import org.destinationsol.assets.sound.OggSound;
 import org.destinationsol.game.context.Context;
+import org.destinationsol.ui.ResizeSubscriber;
 import org.destinationsol.ui.UiDrawer;
 import org.joml.Vector2i;
 import org.terasology.input.InputType;
@@ -68,7 +69,7 @@ import java.util.stream.Collectors;
  *  containers. Each NUIScreenLayer manages its own UI-specific logic and rendering.
  */
 
-public class NUIManager {
+public class NUIManager implements ResizeSubscriber {
     /**
      * This LibGDX renderer used for NUI. It shares a SpriteBatch with the main game, although not a ShapeRenderer.
      */
@@ -163,7 +164,7 @@ public class NUIManager {
         UIText.DEFAULT_CURSOR_TEXTURE = whiteTexture;
 
         // NOTE: SolApplication::addResizeSubscriber is not intended to be static, so use the instance form for compatibility
-        solApplication.addResizeSubscriber(() -> resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight()));
+        solApplication.addResizeSubscriber(this);
 
         // Mobile screen densities can vary considerably, so a large digital resolution can be displayed
         // on a very small screen. Due to this, it makes sense to scale the UI roughly proportionally
@@ -443,6 +444,11 @@ public class NUIManager {
      */
     public void resize(int width, int height) {
         canvasRenderer.resize(width, height);
+    }
+
+    @Override
+    public void resize() {
+        resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
     }
 
     /**

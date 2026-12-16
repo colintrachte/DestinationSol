@@ -81,14 +81,17 @@ import org.terasology.nui.reflection.WidgetLibrary;
 import javax.inject.Inject;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.util.HashSet;
+import java.util.Collections;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 @API
 public class SolApplication implements ApplicationListener {
     private static final Logger logger = LoggerFactory.getLogger(SolApplication.class);
     public static DisplayDimensions displayDimensions;
-    private static Set<ResizeSubscriber> resizeSubscribers;
+    // Screens are owned by their session. Listening for resize must not keep
+    // closed screens and their entire game alive across trips to the menu.
+    private static final Set<ResizeSubscriber> resizeSubscribers = Collections.newSetFromMap(new WeakHashMap<>());
     private final float targetFPS;
     @Inject
     protected OggMusicManager musicManager;
@@ -128,7 +131,7 @@ public class SolApplication implements ApplicationListener {
         // Initiate Box2D to make sure natives are loaded early enough
         Box2D.init();
         this.targetFPS = targetFPS;
-        resizeSubscribers = new HashSet<>();
+        resizeSubscribers.clear();
 
         this.appContext = new DefaultBeanContext(
                 platformServices,
@@ -137,6 +140,7 @@ public class SolApplication implements ApplicationListener {
                 new ContextWrapperService());
     }
 
+    // The caller must retain the subscriber for as long as it needs notifications.
     public static void addResizeSubscriber(ResizeSubscriber resizeSubscriber) {
         resizeSubscribers.add(resizeSubscriber);
     }
@@ -187,7 +191,7 @@ public class SolApplication implements ApplicationListener {
     @Override
     public void resize(int newWidth, int newHeight) {
         //To prevent application crashing, dont resize the height and width to 0 s, this condition checks it
-        if (newWidth == 0 && newHeight == 0) {
+        if (newWidth <= 0 || newHeight <= 0) {
             return;
         }
         displayDimensions.set(newWidth, newHeight);
