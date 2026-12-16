@@ -16,7 +16,9 @@
 package org.destinationsol.game;
 
 import org.destinationsol.game.planet.SystemsBuilder;
+import org.terasology.gestalt.assets.ResourceUrn;
 import org.terasology.gestalt.module.Module;
+import org.terasology.gestalt.module.ModuleEnvironment;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -36,6 +38,11 @@ public class WorldConfig {
         solarSystemGenerators = new ArrayList<>();
         featureGenerators = new ArrayList<>();
         modules = new HashSet<>();
+    }
+
+    public WorldConfig(ModuleEnvironment available) {
+        this();
+        modules.addAll(available.getModulesOrderedByDependencies());
     }
 
     public WorldConfig(long seed, int numberOfSystems,
@@ -79,6 +86,10 @@ public class WorldConfig {
 
     public void setSolarSystemGenerators(List<String> solarSystemGenerators) {
         this.solarSystemGenerators = solarSystemGenerators;
+    }
+
+    public boolean includes(ResourceUrn asset) {
+        return modules.stream().anyMatch(module -> module.getId().equals(asset.getModuleName()));
     }
 
     public Set<Module> getModules() {

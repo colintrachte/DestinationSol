@@ -26,7 +26,6 @@ import org.terasology.nui.Canvas;
 import org.terasology.nui.widgets.UIButton;
 
 import javax.inject.Inject;
-import java.util.HashSet;
 
 /**
  * The main menu screen. This is the first screen shown when you open the game.
@@ -47,8 +46,7 @@ public class MainMenuScreen extends NUIScreenLayer {
     public void initialise() {
         tutorialButton = find("tutorialButton", UIButton.class);
         tutorialButton.subscribe(button -> {
-            WorldConfig worldConfig = new WorldConfig();
-            worldConfig.setModules(new HashSet<>(moduleManager.getEnvironment().getModulesOrderedByDependencies()));
+            WorldConfig worldConfig = new WorldConfig(moduleManager.getEnvironment());
             solApplication.getMenuScreens().loading.setMode(true, "Imperial Small", true, worldConfig);
             nuiManager.setScreen(solApplication.getMenuScreens().loading);
         });

@@ -33,6 +33,8 @@ import com.google.gson.stream.JsonReader;
 import org.destinationsol.Const;
 import org.destinationsol.IniReader;
 import org.destinationsol.SaveFiles;
+import org.destinationsol.assets.Assets;
+import org.destinationsol.assets.json.Json;
 import org.destinationsol.files.HullConfigManager;
 import org.destinationsol.game.item.Gun;
 import org.destinationsol.game.item.ItemContainer;
@@ -46,6 +48,7 @@ import org.destinationsol.ui.Waypoint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.terasology.context.annotation.API;
+import org.terasology.gestalt.assets.ResourceUrn;
 import org.terasology.gestalt.module.Module;
 import org.terasology.gestalt.naming.Name;
 
@@ -230,13 +233,38 @@ public class SaveManager {
      * Tests if the game has a compatible previous ship (a game to continue)
      */
     public static boolean hasPreviousCompatibleShip() {
+        return continuation().isPresent();
+    }
+
+    public static Optional<WorldConfig> continuation() {
         if (!resourceExists(Const.SAVE_FILE_NAME)) {
-            return false;
+            return Optional.empty();
         }
         IniReader reader = new IniReader(Const.SAVE_FILE_NAME, null);
-        String saveMajorVersion = reader.getString("version", "").split("\\.")[0];
-        String gameMajorVersion = Const.VERSION.split("\\.")[0];
-        return saveMajorVersion.equals(gameMajorVersion);
+        String version = reader.getString("version", "");
+        String hullName = reader.getString("hull", "");
+        if (!version.split("\\.", 2)[0].equals(Const.VERSION.split("\\.", 2)[0]) || hullName.isBlank()) {
+            return Optional.empty();
+        }
+
+        // Legacy ship-only saves used all installed modules. Never silently
+        // replace an existing but unreadable world with a newly generated one.
+        var world = resourceExists(Const.WORLD_SAVE_FILE_NAME) ? loadWorld()
+                : Optional.of(new WorldConfig(ModuleManager.getEnvironmentStatic()));
+        if (world.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            ResourceUrn hull = new ResourceUrn(hullName);
+            if (world.get().includes(hull)
+                    && Assets.getAssetHelper().get(hull, Json.class).isPresent()) {
+                return world;
+            }
+            logger.warn("Saved hull {} is unavailable in the selected modules", hullName);
+        } catch (IllegalArgumentException e) {
+            logger.warn("Invalid saved hull {}", hullName, e);
+        }
+        return Optional.empty();
     }
 
     /**
@@ -317,10 +345,12 @@ public class SaveManager {
      */
     public static Optional<WorldConfig> loadWorld() {
         if (SaveManager.resourceExists(Const.WORLD_SAVE_FILE_NAME)) {
-            WorldConfig config = new WorldConfig();
             try (JsonReader reader = new JsonReader(new FileReader(SaveManager.getResourcePath(Const.WORLD_SAVE_FILE_NAME), StandardCharsets.UTF_8))) {
                 reader.setStrictness(Strictness.LENIENT); // without this it will fail with strange errors
                 JsonObject world = JsonParser.parseReader(reader).getAsJsonObject();
+                // Older saves always used all modules unconditionally.
+                WorldConfig config = world.has("modules") ? new WorldConfig()
+                        : new WorldConfig(ModuleManager.getEnvironmentStatic());
 
                 if (world.has("seed")) {
                     config.setSeed(world.get("seed").getAsLong());
@@ -363,9 +393,6 @@ public class SaveManager {
                         }
                     }
                     config.setModules(modules);
-                } else {
-                    // This is for compatibility with older saves, which always used all modules unconditionally.
-                    config.setModules(new HashSet<>(ModuleManager.getEnvironmentStatic().getModulesOrderedByDependencies()));
                 }
 
                 logger.debug("Successfully loaded the world file");

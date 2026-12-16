@@ -19,7 +19,6 @@ import org.destinationsol.SolApplication;
 import org.destinationsol.assets.Assets;
 import org.destinationsol.game.ShipConfig;
 import org.destinationsol.game.WorldConfig;
-import org.destinationsol.game.planet.SystemsBuilder;
 import org.destinationsol.modules.ModuleManager;
 import org.destinationsol.ui.nui.NUIManager;
 import org.destinationsol.ui.nui.NUIScreenLayer;
@@ -33,7 +32,6 @@ import org.terasology.nui.widgets.UIButton;
 import org.terasology.nui.widgets.UIImage;
 
 import javax.inject.Inject;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -54,9 +52,7 @@ public class NewShipScreen extends NUIScreenLayer {
 
     @Override
     public void initialise() {
-        worldConfig = new WorldConfig();
-        worldConfig.setNumberOfSystems(SystemsBuilder.DEFAULT_SYSTEM_COUNT);
-        worldConfig.setModules(new HashSet<>(moduleManager.getEnvironment().getModulesOrderedByDependencies()));
+        worldConfig = new WorldConfig(moduleManager.getEnvironment());
 
         UIButton systemsButton = find("systemsButton", UIButton.class);
         systemsButton.setText("Systems: " + worldConfig.getNumberOfSystems());
@@ -107,8 +103,7 @@ public class NewShipScreen extends NUIScreenLayer {
         worldConfig.setSeed(System.currentTimeMillis());
 
         String currentShip = shipNames.isEmpty() ? null : shipNames.get(playerSpawnConfigIndex);
-        spawns = ShipConfig.playerSpawns(urn -> worldConfig.getModules().stream()
-                .anyMatch(module -> module.getId().equals(urn.getModuleName())));
+        spawns = ShipConfig.playerSpawns(worldConfig::includes);
         shipNames = List.copyOf(spawns.keySet());
         // Restore selection if the ship is still available, otherwise reset to first.
         playerSpawnConfigIndex = currentShip == null ? 0 : Math.max(0, shipNames.indexOf(currentShip));

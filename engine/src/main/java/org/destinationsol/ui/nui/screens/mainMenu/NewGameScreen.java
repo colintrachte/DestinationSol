@@ -29,6 +29,7 @@ import javax.inject.Inject;
 
 public class NewGameScreen extends NUIScreenLayer {
     private final SolApplication solApplication;
+    private WorldConfig continuation;
     private KeyActivatedButton continueButton;
     private UIButton newGameButton;
     private KeyActivatedButton cancelButton;
@@ -44,10 +45,11 @@ public class NewGameScreen extends NUIScreenLayer {
 
         continueButton = find("continueButton", KeyActivatedButton.class);
         continueButton.setKey(GDXInputUtil.GDXToNuiKey(solApplication.getOptions().getKeyShoot()));
-        continueButton.setEnabled(SaveManager.hasPreviousCompatibleShip());
         continueButton.subscribe(button -> {
-            solApplication.getMenuScreens().loading.setMode(false, null, false,
-                    SaveManager.loadWorld().orElseGet(WorldConfig::new));
+            if (continuation == null) {
+                return;
+            }
+            solApplication.getMenuScreens().loading.setMode(false, null, false, continuation);
             nuiManager.setScreen(solApplication.getMenuScreens().loading);
         });
 
@@ -65,7 +67,8 @@ public class NewGameScreen extends NUIScreenLayer {
 
     @Override
     public void onAdded() {
-        continueButton.setEnabled(SaveManager.hasPreviousCompatibleShip());
+        continuation = SaveManager.continuation().orElse(null);
+        continueButton.setEnabled(continuation != null);
     }
 
     @Override

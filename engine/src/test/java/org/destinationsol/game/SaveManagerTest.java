@@ -3,19 +3,23 @@ package org.destinationsol.game;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.Vector2;
+import org.destinationsol.Const;
 import org.destinationsol.SaveFiles;
+import org.destinationsol.testsupport.AssetsHelperInitializer;
 import org.destinationsol.ui.Waypoint;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -34,6 +38,33 @@ class SaveManagerTest {
         }
         SaveFiles.replace(file, stream -> stream.write('X'));
         assertEquals("X", Files.readString(file));
+    }
+
+    @Nested
+    class Continuation implements AssetsHelperInitializer {
+        @Test
+        void legacyShipUsesInstalledModulesButInvalidWorldStaysUntouched(@TempDir Path directory) throws IOException {
+            String previous = DebugOptions.DEV_ROOT_PATH;
+            try {
+                DebugOptions.DEV_ROOT_PATH = directory.toString();
+                Files.writeString(directory.resolve(Const.SAVE_FILE_NAME), "version=" + Const.VERSION + "\nhull=core:imperialSmall\n");
+                var legacy = SaveManager.continuation().orElseThrow();
+                assertTrue(legacy.getModules().containsAll(getModuleManager().getEnvironment().getModulesOrderedByDependencies()));
+
+                Path world = directory.resolve(Const.WORLD_SAVE_FILE_NAME);
+                Files.writeString(world, "{");
+                assertTrue(SaveManager.continuation().isEmpty());
+                assertEquals("{", Files.readString(world));
+                Files.writeString(world, "{\"modules\":[\"uninstalled\"]}");
+                assertTrue(SaveManager.continuation().isEmpty());
+                Files.writeString(world, "{\"modules\":[\"core\"],\"seed\":42}");
+                WorldConfig restored = SaveManager.continuation().orElseThrow();
+                assertEquals(42L, restored.getSeed());
+                assertEquals(1, restored.getModules().size());
+            } finally {
+                DebugOptions.DEV_ROOT_PATH = previous;
+            }
+        }
     }
 
     @Test
