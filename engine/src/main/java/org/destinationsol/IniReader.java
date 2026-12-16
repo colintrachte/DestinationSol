@@ -73,10 +73,8 @@ public class IniReader {
     private void initValueMap(List<String> lines) {
         for (String line : lines) {
             int commentStart = line.indexOf('#');
-            if (commentStart >= 0) {
-                line = line.substring(0, commentStart);
-            }
-            String[] sides = line.split("=", 2);
+            String setting = commentStart < 0 ? line : line.substring(0, commentStart);
+            String[] sides = setting.split("=", 2);
             if (sides.length < 2 || sides[1].isEmpty()) {
                 continue;
             }

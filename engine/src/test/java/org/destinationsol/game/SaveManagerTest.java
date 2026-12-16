@@ -26,6 +26,7 @@ import static org.mockito.Mockito.when;
 class SaveManagerTest {
     @Test
     void failedSaveKeepsPreviousContentsAndRemovesStagingFile(@TempDir Path directory) throws IOException {
+        assertThrows(IllegalArgumentException.class, () -> SaveFiles.replace(directory.getRoot(), stream -> stream.write(1)));
         Path file = directory.resolve("save with spaces.ini");
         Files.writeString(file, "previous");
         assertThrows(UncheckedIOException.class, () -> SaveFiles.replace(file, stream -> {

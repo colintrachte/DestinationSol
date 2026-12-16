@@ -24,9 +24,14 @@ public final class SaveFiles {
 
     public static void replace(Path destination, Encoder encoder) {
         Path target = destination.toAbsolutePath();
+        Path directory = target.getParent();
+        Path name = target.getFileName();
+        if (directory == null || name == null) {
+            throw new IllegalArgumentException("Expected a save file path, got " + target);
+        }
         try {
-            Files.createDirectories(target.getParent());
-            Path stage = Files.createTempFile(target.getParent(), target.getFileName() + ".", ".tmp");
+            Files.createDirectories(directory);
+            Path stage = Files.createTempFile(directory, name + ".", ".tmp");
             try {
                 try (OutputStream stream = Files.newOutputStream(stage)) {
                     encoder.write(stream);
