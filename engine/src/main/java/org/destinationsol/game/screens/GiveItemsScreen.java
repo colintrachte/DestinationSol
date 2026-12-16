@@ -76,9 +76,6 @@ public class GiveItemsScreen extends InventoryOperationsScreen {
 
     @Override
     public void update(SolApplication solApplication, InventoryScreen inventoryScreen) {
-        SolGame game = solApplication.getGame();
-        Hero hero = game.getHero();
-
         UIButton giveButton = actionButtons[0];
 
         SolItem selectedItem = inventoryScreen.getSelectedItem();

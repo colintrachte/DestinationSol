@@ -260,31 +260,10 @@ public class CollisionMeshLoader {
                                  Vector2 position, float angle, List<Drawable> drawables, float density, DrawableLevel level, TextureAtlas.AtlasRegion tex) {
         final String name = hullConfig.getInternalName();
 
-        BodyDef bd = new BodyDef();
-        bd.type = type;
-        bd.angle = angle * MathUtils.degRad;
-        bd.angularDamping = 0;
-        bd.position.set(position);
-        bd.linearDamping = 0;
-        Body body = game.getObjectManager().getWorld().createBody(bd);
-        FixtureDef fd = new FixtureDef();
-        fd.density = density;
-        fd.friction = Const.FRICTION;
-        Vector2 orig;
-        boolean found = attachFixture(body, name, fd, scale);
-        if (!found) {
-            DebugOptions.MISSING_PHYSICS_ACTION.handle("Could not find physics data for " + name);
-            fd.shape = new CircleShape();
-            fd.shape.setRadius(scale / 2);
-            body.createFixture(fd);
-            fd.shape.dispose();
-        }
-
-        orig = hullConfig.getShipBuilderOrigin();
-        if (tex == null) {
-            tex = hullConfig.getTexture();
-        }
-
+        // The public overload still accepts a texture for module compatibility.
+        // Hull geometry and animated sprites both resolve by the canonical hull name.
+        Body body = createBody(game.getObjectManager().getWorld(), name, scale, type, position, angle, density);
+        Vector2 orig = hullConfig.getShipBuilderOrigin();
         RectSprite s = SpriteManager.createSprite(name, scale, orig.x - .5f, orig.y - .5f, new Vector2(), level, 0, 0, SolColor.WHITE, false);
         drawables.add(s);
         return body;
@@ -307,6 +286,11 @@ public class CollisionMeshLoader {
     // Menu objects draw their own texture and only need the physics body.
     public Body createBody(World world, TextureAtlas.AtlasRegion tex, float scale, BodyDef.BodyType type,
                            Vector2 position, float angle, float density) {
+        return createBody(world, tex.name, scale, type, position, angle, density);
+    }
+
+    private Body createBody(World world, String meshName, float scale, BodyDef.BodyType type,
+                            Vector2 position, float angle, float density) {
         BodyDef bd = new BodyDef();
         bd.type = type;
         bd.angle = angle * MathUtils.degRad;
@@ -317,13 +301,16 @@ public class CollisionMeshLoader {
         FixtureDef fd = new FixtureDef();
         fd.density = density;
         fd.friction = Const.FRICTION;
-        boolean found = attachFixture(body, tex.name, fd, scale);
+        boolean found = attachFixture(body, meshName, fd, scale);
         if (!found) {
-            DebugOptions.MISSING_PHYSICS_ACTION.handle("Could not find physics data for " + tex.name);
+            DebugOptions.MISSING_PHYSICS_ACTION.handle("Could not find physics data for " + meshName);
             fd.shape = new CircleShape();
-            fd.shape.setRadius(scale / 2);
-            body.createFixture(fd);
-            fd.shape.dispose();
+            try {
+                fd.shape.setRadius(scale / 2);
+                body.createFixture(fd);
+            } finally {
+                fd.shape.dispose();
+            }
         }
 
         return body;

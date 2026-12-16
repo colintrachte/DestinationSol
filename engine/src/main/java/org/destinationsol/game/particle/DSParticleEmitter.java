@@ -116,7 +116,7 @@ public class DSParticleEmitter {
                 relativeAngle, false);
     }
 
-    private void initialiseEmitter(EffectConfig config, float size, DrawableLevel drawableLevel, Vector2 relativePosition, boolean inheritsVelocity,
+    private void initialiseEmitter(EffectConfig config, float requestedSize, DrawableLevel drawableLevel, Vector2 relativePosition, boolean inheritsVelocity,
                                    SolGame game, Vector2 basePosition, Vector2 baseVelocity, float relativeAngle, boolean hasLight) {
 
         drawables = new ArrayList<>();
@@ -137,9 +137,7 @@ public class DSParticleEmitter {
             light.collectDrawables(drawables);
         }
 
-        if (size <= 0) {
-            size = config.size;
-        }
+        float size = requestedSize <= 0 ? config.size : requestedSize;
 
         if (particleEmitter.getSpawnShape().getShape() != ParticleEmitter.SpawnShape.point) { // has area
             multiplyValue(particleEmitter.getEmission(), size * size);
@@ -200,18 +198,15 @@ public class DSParticleEmitter {
     private void updateVelocity(SolGame game, Vector2 baseVelocity, Vector2 basePosition) {
         if ((isContinuous() && !isWorking()) || floatedUp) {
             return;
-        } else {
-            floatedUp = true;
         }
-        if (!inheritsVelocity) {
-            baseVelocity = Vector2.Zero;
-        }
+        floatedUp = true;
+        Vector2 inherited = inheritsVelocity ? baseVelocity : Vector2.Zero;
         if (!config.floatsUp) {
-            setVelocity(baseVelocity);
+            setVelocity(inherited);
             return;
         }
         Planet nearestPlanet = game.getPlanetManager().getNearestPlanet();
-        Vector2 velocity = nearestPlanet.getAdjustedEffectVelocity(basePosition, baseVelocity);
+        Vector2 velocity = nearestPlanet.getAdjustedEffectVelocity(basePosition, inherited);
         setVelocity(velocity);
         SolMath.free(velocity);
     }

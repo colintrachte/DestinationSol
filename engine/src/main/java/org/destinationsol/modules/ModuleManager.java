@@ -257,11 +257,11 @@ public class ModuleManager implements AutoCloseable {
         }
     }
 
-    public void loadEnvironment(Set<Module> modules) {
-        logger.info("Loading module environment with {} module(s)", modules.size());
+    public void loadEnvironment(Set<Module> selection) {
         // The screen owns the user's selection. Built-ins belong to the runtime only.
-        modules = Sets.newHashSet(modules);
+        Set<Module> modules = Sets.newHashSet(selection);
         modules.addAll(builtInModules);
+        logger.info("Loading module environment with {} module(s)", modules.size());
 
         StandardPermissionProviderFactory permissionFactory = new StandardPermissionProviderFactory();
         for (String api : API_WHITELIST) {
@@ -276,7 +276,7 @@ public class ModuleManager implements AutoCloseable {
         }
 
         APIScanner scanner = new APIScanner(permissionFactory);
-        for(Module module: modules){
+        for (Module module : modules) {
             scanner.scan(module.getClassIndex());
         }
 

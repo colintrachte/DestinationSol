@@ -45,7 +45,7 @@ public class MenuBackgroundAsteroidManager {
 
     private World world;
 
-    private final int NUMBER_OF_ASTEROIDS = 10;
+    private static final int NUMBER_OF_ASTEROIDS = 10;
 
     public MenuBackgroundAsteroidManager(DisplayDimensions displayDimensions, World world) {
         this.displayDimensions = displayDimensions;
@@ -95,7 +95,8 @@ public class MenuBackgroundAsteroidManager {
 
         float ratio = displayDimensions.getRatio();
         float viewportHeight = MenuBackgroundManager.VIEWPORT_HEIGHT;
-        Vector2 velocity, position;
+        Vector2 velocity;
+        Vector2 position;
         if (SolRandom.test(0.5f)) {
             // Spawn from the left or right of screen
             boolean fromLeft = SolRandom.test(0.5f);

@@ -272,8 +272,8 @@ public class MapDrawer implements UpdateAwareSystem{
         areaWarningBackgroundColor.a = a;
         areaWarningColor.a = a;
         drawer.draw(warnAreaBackground, rad * 2, rad * 2, rad, rad, position.x, position.y, 0, areaWarningBackgroundColor);
-        rad *= INNER_AREA_ICON_PERC;
-        drawer.draw(skullBigTexture, rad * 2, rad * 2, rad, rad, position.x, position.y, angle, areaWarningColor);
+        float innerRadius = rad * INNER_AREA_ICON_PERC;
+        drawer.draw(skullBigTexture, innerRadius * 2, innerRadius * 2, innerRadius, innerRadius, position.x, position.y, angle, areaWarningColor);
     }
 
     private void drawWaypoints(GameDrawer drawer, SolGame game, float iconSize, float viewDist) {
@@ -435,35 +435,28 @@ public class MapDrawer implements UpdateAwareSystem{
                             FactionManager factionManager, @Nullable Hero hero, Faction objFac, float heroDmgCap,
                             Object shipHack, TextureAtlas.AtlasRegion icon, Object drawerHack) {
         boolean enemy = hero != null && hero.isNonTranscendent() && factionManager.areEnemies(objFac, hero.getPilot().getFaction());
-        float angle = objAngle;
-        if (enemy && skullTime > 0 && HardnessCalc.isDangerous(heroDmgCap, shipHack)) {
-            icon = skullTexture;
-            angle = 0;
-        }
-        float innerIconSz = iconSz * INNER_ICON_PERC;
-
-        if (drawerHack instanceof UiDrawer) {
-            UiDrawer uiDrawer = (UiDrawer) drawerHack;
-            uiDrawer.draw(iconBackground, iconSz, iconSz, iconSz / 2, iconSz / 2, position.x, position.y, 0, enemy ? SolColor.UI_WARN : SolColor.UI_LIGHT);
-            uiDrawer.draw(icon, innerIconSz, innerIconSz, innerIconSz / 2, innerIconSz / 2, position.x, position.y, angle, SolColor.WHITE);
-        } else {
-            GameDrawer gameDrawer = (GameDrawer) drawerHack;
-            gameDrawer.draw(iconBackground, iconSz, iconSz, iconSz / 2, iconSz / 2, position.x, position.y, 0, enemy ? SolColor.UI_WARN : SolColor.UI_LIGHT);
-            gameDrawer.draw(icon, innerIconSz, innerIconSz, innerIconSz / 2, innerIconSz / 2, position.x, position.y, angle, SolColor.WHITE);
-        }
+        boolean danger = enemy && skullTime > 0 && HardnessCalc.isDangerous(heroDmgCap, shipHack);
+        drawIcon(drawerHack, position, iconSz, danger ? skullTexture : icon, danger ? 0 : objAngle,
+                enemy ? SolColor.UI_WARN : SolColor.UI_LIGHT, SolColor.WHITE);
     }
 
     public void drawWaypointIcon(float iconSz, Vector2 position, TextureAtlas.AtlasRegion icon, Object drawer, Color color) {
-        float innerIconSz = iconSz * INNER_ICON_PERC;
-        //drawer can be either UiDrawer or GameDrawer because it is also called from BorderDrawer, which uses UiDrawer, not GameDrawer.
-        if (drawer instanceof UiDrawer) {
-            UiDrawer uiDrawer = (UiDrawer) drawer;
-            uiDrawer.draw(iconBackground, iconSz, iconSz, iconSz / 2, iconSz / 2, position.x, position.y, 0, SolColor.UI_LIGHT);
-            uiDrawer.draw(icon, innerIconSz, innerIconSz, innerIconSz / 2, innerIconSz / 2, position.x, position.y, 0, color);
+        drawIcon(drawer, position, iconSz, icon, 0, SolColor.UI_LIGHT, color);
+    }
+
+    private void drawIcon(Object drawer, Vector2 position, float size, TextureAtlas.AtlasRegion icon, float angle,
+                          Color background, Color tint) {
+        drawCentered(drawer, position, size, iconBackground, 0, background);
+        drawCentered(drawer, position, size * INNER_ICON_PERC, icon, angle, tint);
+    }
+
+    // BorderDrawer uses UiDrawer, while the galaxy map uses GameDrawer.
+    private void drawCentered(Object drawer, Vector2 position, float size, TextureAtlas.AtlasRegion texture,
+                              float angle, Color tint) {
+        if (drawer instanceof UiDrawer ui) {
+            ui.draw(texture, size, size, size / 2, size / 2, position.x, position.y, angle, tint);
         } else {
-            GameDrawer gameDrawer = (GameDrawer) drawer;
-            gameDrawer.draw(iconBackground, iconSz, iconSz, iconSz / 2, iconSz / 2, position.x, position.y, 0, SolColor.UI_LIGHT);
-            gameDrawer.draw(icon, innerIconSz, innerIconSz, innerIconSz / 2, innerIconSz / 2, position.x, position.y, 0, color);
+            ((GameDrawer) drawer).draw(texture, size, size, size / 2, size / 2, position.x, position.y, angle, tint);
         }
     }
 
