@@ -21,18 +21,28 @@ import org.destinationsol.game.FarObject;
 import org.destinationsol.game.RemoveController;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.SolObject;
+import org.destinationsol.game.asteroid.procedural.RockMesh;
 
 public class FarAsteroid implements FarObject {
     private final Vector2 position;
     private final float angle;
     private final RemoveController removeController;
     private final float size;
+    private final RockMesh mesh;
+    private final float life;
     private final Vector2 velocity;
     private final float rotationSpeed;
     private final TextureAtlas.AtlasRegion texture;
 
     public FarAsteroid(TextureAtlas.AtlasRegion texture, Vector2 position, float angle, RemoveController removeController,
                        float size, Vector2 velocity, float rotationSpeed) {
+        this(texture, position, angle, removeController, size, velocity, rotationSpeed, null, Asteroid.maxLife(size));
+    }
+
+    FarAsteroid(TextureAtlas.AtlasRegion texture, Vector2 position, float angle, RemoveController removeController,
+                float size, Vector2 velocity, float rotationSpeed, RockMesh mesh, float life) {
+        this.mesh = mesh;
+        this.life = life;
         this.texture = texture;
         this.position = position;
         this.angle = angle;
@@ -49,7 +59,8 @@ public class FarAsteroid implements FarObject {
 
     @Override
     public SolObject toObject(SolGame game) {
-        return game.getAsteroidBuilder().build(game, position, texture, size, angle, rotationSpeed, velocity, removeController);
+        AsteroidBuilder builder = game.getAsteroidBuilder();
+        return builder.build(game, position, texture, size, angle, rotationSpeed, velocity, removeController, mesh, life);
     }
 
     @Override
@@ -58,7 +69,7 @@ public class FarAsteroid implements FarObject {
 
     @Override
     public float getRadius() {
-        return size / 2;
+        return mesh == null ? size / 2 : mesh.radius;
     }
 
     @Override

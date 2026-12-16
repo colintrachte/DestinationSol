@@ -25,6 +25,7 @@ import org.destinationsol.common.SolMath;
 import org.destinationsol.entitysystem.EntitySystemManager;
 import org.destinationsol.force.events.ContactEvent;
 import org.destinationsol.force.events.ImpulseEvent;
+import org.destinationsol.game.asteroid.Asteroid;
 import org.destinationsol.game.projectile.Projectile;
 import org.terasology.gestalt.entitysystem.entity.EntityRef;
 
@@ -83,6 +84,11 @@ public class SolContactListener implements ContactListener {
 
     @Override
     public void preSolve(Contact contact, Manifold oldManifold) {
+        if (contact.getFixtureA().getBody().getUserData() instanceof Asteroid first
+                && contact.getFixtureB().getBody().getUserData() instanceof Asteroid second
+                && first.isSeparatingFrom(second)) {
+            contact.setEnabled(false);
+        }
     }
 
     @Override

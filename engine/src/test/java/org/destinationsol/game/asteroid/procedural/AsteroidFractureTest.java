@@ -5,20 +5,17 @@ package org.destinationsol.game.asteroid.procedural;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
 import com.badlogic.gdx.physics.box2d.BodyDef;
-import com.badlogic.gdx.physics.box2d.Box2D;
 import com.badlogic.gdx.physics.box2d.World;
-import com.badlogic.gdx.utils.GdxNativesLoader;
+import org.destinationsol.testsupport.Box2DInitializer;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class AsteroidFractureTest {
+class AsteroidFractureTest implements Box2DInitializer {
     @Test
     void repeatedCutsPreserveAreaTextureAndFixtureMass() {
-        GdxNativesLoader.load();
-        Box2D.init();
         World world = new World(Vector2.Zero, true);
         try {
             Random rng = new Random(412);

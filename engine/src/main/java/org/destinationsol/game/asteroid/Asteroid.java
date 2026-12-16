@@ -19,7 +19,9 @@ import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
+import org.destinationsol.Const;
 import org.destinationsol.assets.sound.SpecialSounds;
+import org.destinationsol.common.SolColor;
 import org.destinationsol.common.SolMath;
 import org.destinationsol.common.SolRandom;
 import org.destinationsol.game.DmgType;
@@ -27,7 +29,12 @@ import org.destinationsol.game.FarObject;
 import org.destinationsol.game.RemoveController;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.SolObject;
+import org.destinationsol.game.asteroid.procedural.AsteroidFracture;
+import org.destinationsol.game.asteroid.procedural.RockCollision;
+import org.destinationsol.game.asteroid.procedural.RockMesh;
 import org.destinationsol.game.drawables.Drawable;
+import org.destinationsol.game.drawables.DrawableLevel;
+import org.destinationsol.game.drawables.DrawableObject;
 import org.destinationsol.game.item.Loot;
 import org.destinationsol.game.item.MoneyItem;
 import org.destinationsol.game.item.SolItem;
@@ -39,18 +46,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Asteroid implements SolObject {
-    private static final float MIN_SPLIT_SZ = .25f;
+    private static final float MIN_LOOT_SIZE = .25f;
     private static final float MIN_BURN_SZ = .3f;
     private static final float SZ_TO_LIFE = 40f;
     private static final float SPD_TO_ATM_DMG = SZ_TO_LIFE * .11f;
-    private static final float MAX_SPLIT_SPD = 1f;
+    // Roughly four pixels at the usual space zoom, independent of current zoom.
+    private static final float GAP = .04f;
+    private static final float MIN_FRAGMENT_AREA = .04f;
+    private static final float SEPARATION_TIME = .05f;
     private static final float DUR = .5f;
-    private static final float CHIP_CHANCE = 0.2f;
     // Chips only break off parents at least this big...
     private static final float MIN_CHIP_PARENT_SZ = .4f;
     // ...when a single hit removes at least this fraction of max life. Atmosphere
     // burn and resting contacts deal damage every frame; without this gate (and
-    // the cooldown below) they roll the chip chance ~60 times a second and flood
+    // the cooldown below) they could cut the rock ~60 times a second and flood
     // the world with debris.
     private static final float CHIP_DMG_FRACTION = .02f;
     private static final float CHIP_COOLDOWN = .5f;
@@ -63,23 +72,33 @@ public class Asteroid implements SolObject {
     private final RemoveController removeController;
     private final DSParticleEmitter smokeSource;
     private final DSParticleEmitter fireSource;
-    private final float mass;
-
+    private final ProceduralAsteroidDrawable rock;
+    private final Vector2 hitDirection = new Vector2();
+    private float pendingDamage;
+    private float contactDamage;
+    private final Vector2 contactPoint = new Vector2();
+    private Object separationGroup;
+    private float separationTime;
     private float angle;
     private float life;
     private float size;
     private float chipCooldown;
 
-    Asteroid(SolGame game, TextureAtlas.AtlasRegion tex, Body body, float size, RemoveController removeController, ArrayList<Drawable> drawables) {
+    static float maxLife(float size) {
+        return SZ_TO_LIFE * size * size;
+    }
+
+    Asteroid(SolGame game, TextureAtlas.AtlasRegion tex, Body body, float size, RemoveController removeController, ArrayList<Drawable> drawables,
+             ProceduralAsteroidDrawable rock, float life) {
         texture = tex;
         this.removeController = removeController;
         this.drawables = drawables;
         this.body = body;
         this.size = size;
-        life = SZ_TO_LIFE * size * size;
+        this.rock = rock;
+        this.life = life;
         position = new Vector2();
         velocity = new Vector2();
-        mass = body.getMass();
         setParamsFromBody();
         List<DSParticleEmitter> effects = game.getSpecialEffects().buildBodyEffs(size / 2, game, position, velocity);
         smokeSource = effects.get(0);
@@ -96,7 +115,7 @@ public class Asteroid implements SolObject {
     @Override
     public FarObject toFarObject() {
         float rotationSpeed = body.getAngularVelocity();
-        return new FarAsteroid(texture, position, angle, removeController, size, velocity, rotationSpeed);
+        return new FarAsteroid(texture, position, angle, removeController, size, velocity, rotationSpeed, rock == null ? null : rock.mesh(), life);
     }
 
     @Override
@@ -120,9 +139,14 @@ public class Asteroid implements SolObject {
         if (other instanceof TileObject && MIN_BURN_SZ < size) {
             dmg = life;
         } else {
-            dmg = absImpulse / mass / DUR;
+            dmg = absImpulse / body.getMass() / DUR;
         }
-        receiveDmg(dmg, game, collPos, DmgType.CRASH);
+        // A single impact can touch multiple triangle fixtures. Keep the peak
+        // impulse of this step and copy the point before Box2D reuses its buffer.
+        if (dmg > contactDamage) {
+            contactDamage = dmg;
+            contactPoint.set(collPos);
+        }
     }
 
     @Override
@@ -142,10 +166,27 @@ public class Asteroid implements SolObject {
 
     @Override
     public void update(SolGame game) {
+        setParamsFromBody();
+        if (separationTime > 0) {
+            separationTime -= game.getTimeStep();
+            if (separationTime <= 0) {
+                separationGroup = null;
+            }
+        }
+        if (contactDamage > 0) {
+            receiveDmg(contactDamage, game, contactPoint, DmgType.CRASH);
+            contactDamage = 0;
+        }
         boolean burning = updateInAtm(game);
         smokeSource.setWorking(burning);
         fireSource.setWorking(burning);
-        setParamsFromBody();
+        // Contact callbacks run inside World.step(). Queue only the impact
+        // data there and change fixtures here, after Box2D unlocks the world.
+        if (life > 0 && pendingDamage > 0) {
+            fracture(game, false);
+            chipCooldown = CHIP_COOLDOWN;
+            pendingDamage = 0;
+        }
         if (chipCooldown > 0) {
             chipCooldown -= game.getTimeStep();
         }
@@ -167,7 +208,7 @@ public class Asteroid implements SolObject {
     }
 
     private void setParamsFromBody() {
-        position.set(body.getWorldCenter());
+        position.set(body.getPosition());
         velocity.set(body.getLinearVelocity());
         angle = body.getAngle() * MathUtils.radDeg;
     }
@@ -181,105 +222,137 @@ public class Asteroid implements SolObject {
     public void onRemove(SolGame game) {
         game.getPartMan().finish(game, smokeSource, position);
         game.getPartMan().finish(game, fireSource, position);
+        if (life <= 0) {
+            fracture(game, true);
+            if (size >= MIN_LOOT_SIZE) {
+                dropLoot(game);
+            }
+        }
         body.getWorld().destroyBody(body);
         if (life <= 0) {
             game.getSpecialEffects().asteroidDust(game, position, velocity, size);
             float vol = SolMath.clamp(size / .5f);
             game.getSoundManager().play(game, game.getContext().get(SpecialSounds.class).asteroidCrack, null, this, vol);
-            maybeSplit(game);
         }
     }
 
-    private void maybeSplit(SolGame game) {
-        if (MIN_SPLIT_SZ > size) {
-            return;
-        }
-
-        float sclSum = 0;
-        List<Vector2> fragmentPositions = new ArrayList<>();
-        List<Float> fragmentSizes = new ArrayList<>();
-
-        while (sclSum < .7f * size * size) {
-
-            float sz = size * SolRandom.randomFloat(.25f, .5f);
-            Vector2 newPos = findFragmentSpot(sz, fragmentPositions, fragmentSizes);
-
-            float velocityAngle = SolRandom.randomFloat(360);
-
-            Vector2 fragmentVelocity = new Vector2();
-
-            SolMath.fromAl(
-                fragmentVelocity,
-                velocityAngle,
-                SolRandom.randomFloat(0, .5f) * MAX_SPLIT_SPD
-            );
-
-            // inherit parent asteroid momentum
-            fragmentVelocity.add(this.velocity);
-
-            Asteroid a = game.getAsteroidBuilder().buildNew(
-                game,
-                newPos,
-                fragmentVelocity,
-                sz,
-                removeController
-            );
-
-            game.getObjectManager().addObjDelayed(a);
-            fragmentPositions.add(newPos);
-            fragmentSizes.add(sz);
-
-            sclSum += a.size * a.size;
-        }
-
+    private void dropLoot(SolGame game) {
         float thrMoney = size * 40f * SolRandom.randomFloat(.3f, 1);
 
-        List<MoneyItem> moneyItems =
-            game.getItemMan().moneyToItems(thrMoney);
-
-        for (MoneyItem mi : moneyItems) {
+        for (MoneyItem mi : game.getItemMan().moneyToItems(thrMoney)) {
             throwLoot(game, mi);
         }
     }
 
-    // Spreads fragments so they don't spawn already overlapping each other. Packing
-    // several rocks into the parent's old footprint hands Box2D a pile of mutually
-    // overlapping bodies to resolve on the very next step; with each procedural rock
-    // carrying several collision fixtures, resolving that overlap can stall the frame
-    // instead of producing a clean debris burst.
-    private Vector2 findFragmentSpot(float fragmentSize, List<Vector2> placedPositions, List<Float> placedSizes) {
-        Vector2 candidate = new Vector2();
-        for (int attempt = 0; attempt < 12; attempt++) {
-            SolMath.fromAl(candidate, SolRandom.randomFloat(360), SolRandom.randomFloat(0, size));
-            candidate.add(position);
+    // Packing overlapping rocks into the parent's footprint creates a quadratic
+    // burst of fixture pairs. The cut guarantees clearance between the pieces.
+    // Query other solid bodies before building either half, including bodies
+    // already created this frame but still queued for ObjectManager registration.
+    private boolean clear(Vector2 pos, float radius) {
+        boolean[] free = {true};
+        body.getWorld().QueryAABB(fixture -> {
+            free[0] = fixture.getBody() == body || fixture.isSensor();
+            return free[0];
+        }, pos.x - radius, pos.y - radius, pos.x + radius, pos.y + radius);
+        return free[0];
+    }
 
-            boolean overlaps = false;
-            for (int i = 0; i < placedPositions.size(); i++) {
-                float requiredDist = fragmentSize / 2 + placedSizes.get(i) / 2;
-                if (candidate.dst2(placedPositions.get(i)) < requiredDist * requiredDist) {
-                    overlaps = true;
-                    break;
-                }
-            }
-            if (!overlaps) {
-                return new Vector2(candidate);
-            }
+    private void fracture(SolGame game, boolean destroyed) {
+        if (rock == null || size < MIN_CHIP_PARENT_SZ) {
+            return;
         }
-        // Give up avoiding overlap after enough attempts - Box2D can resolve a
-        // handful of overlaps fine; this only guards against packing many at once.
-        return new Vector2(candidate);
+        RockMesh mesh = rock.mesh();
+        float fraction = pendingDamage / maxLife(size);
+        float depth = destroyed ? .47f : MathUtils.clamp(.085f + fraction * .7f, .1f, .38f);
+        AsteroidFracture cut = AsteroidFracture.cut(mesh, hitDirection.isZero() ? Vector2.X : hitDirection, depth);
+        if (cut == null) {
+            return;
+        }
+        Vector2 normal = cut.normal().cpy().rotateRad(body.getAngle());
+        Vector2 chipPos = body.getWorldPoint(cut.chip().offset()).cpy().mulAdd(normal, GAP);
+        Vector2 restPos = body.getWorldPoint(cut.remainder().offset()).cpy();
+        RockMesh chip = cut.chip().mesh();
+        RockMesh rest = cut.remainder().mesh();
+        float chipFraction = chip.area() / mesh.area();
+        float chipSize = size * (float) Math.sqrt(chipFraction);
+        float restSize = size * (float) Math.sqrt(1 - chipFraction);
+        boolean solidChip = (destroyed || fraction >= .12f) && chip.area() >= MIN_FRAGMENT_AREA
+                && clear(chipPos, chip.radius + GAP);
+        boolean solidRest = destroyed && rest.area() >= MIN_FRAGMENT_AREA && clear(restPos, rest.radius + GAP);
+        Object group = new Object();
+
+        // Each piece inherits translation and the tangential velocity at its
+        // centroid. Opposite kicks weighted by area preserve net momentum.
+        Vector2 chipVel = body.getLinearVelocityFromLocalPoint(cut.chip().offset()).cpy()
+                .mulAdd(normal, .5f * (1 - chipFraction));
+        Vector2 restVel = body.getLinearVelocityFromLocalPoint(cut.remainder().offset()).cpy()
+                .mulAdd(normal, -.5f * chipFraction);
+        eject(game, chip, chipSize, chipPos, chipVel, solidChip, group);
+        if (destroyed) {
+            eject(game, rest, restSize, restPos, restVel, solidRest, group);
+            return;
+        }
+
+        // Keep the same object and drawable so waypoints, effects and render
+        // registrations continue to follow the damaged rock.
+        while (body.getFixtureList().size > 0) {
+            body.destroyFixture(body.getFixtureList().peek());
+        }
+        size = restSize;
+        life = Math.min(life, maxLife(size));
+        body.setTransform(restPos, body.getAngle());
+        RockCollision.attach(body, rest, AsteroidBuilder.DENSITY, Const.FRICTION);
+        body.setLinearVelocity(restVel);
+        rock.setMesh(rest);
+        setParamsFromBody();
+        if (solidChip) {
+            separate(group);
+        }
+    }
+
+    private void eject(SolGame game, RockMesh piece, float pieceSize, Vector2 pos, Vector2 speed,
+                       boolean solid, Object group) {
+        if (solid) {
+            Asteroid child = game.getAsteroidBuilder().build(game, pos, texture, pieceSize, angle,
+                    body.getAngularVelocity(), speed, removeController, piece, maxLife(pieceSize));
+            child.separate(group);
+            game.getObjectManager().addObjDelayed(child);
+        } else {
+            ProceduralAsteroidDrawable particle = new ProceduralAsteroidDrawable(piece, texture, SolColor.WHITE, DrawableLevel.PART_FG_0);
+            particle.fadeOut(angle, .55f);
+            game.getObjectManager().addObjDelayed(new DrawableObject(List.of(particle), pos, speed, removeController, true, false));
+        }
+    }
+
+    private void separate(Object group) {
+        separationGroup = group;
+        separationTime = SEPARATION_TIME;
+    }
+
+    public boolean isSeparatingFrom(Asteroid other) {
+        return separationGroup != null && separationGroup == other.separationGroup;
     }
 
     private void throwLoot(SolGame game, SolItem item) {
-        float velocityAngle = SolRandom.randomFloat(180);
-        Vector2 lootVelocity = new Vector2();
-        SolMath.fromAl(lootVelocity, velocityAngle, SolRandom.randomFloat(0, Loot.MAX_SPD));
-        lootVelocity.add(velocity);
+        // A random offset inside the old asteroid can overlap either new half.
+        // Search outward from its center, reserving the loot box's half diagonal.
+        float radius = item.getItemType().sz * .71f + GAP;
+        float angle = SolRandom.randomFloat(360);
         Vector2 lootPosition = new Vector2();
-        SolMath.fromAl(lootPosition, velocityAngle, SolRandom.randomFloat(0, size / 2)); // calculate random offset inside asteroid
-        lootPosition.add(position); // add offset to asteroid's position
-        Loot l = game.getLootBuilder().build(game, lootPosition, item, lootVelocity, Loot.MAX_LIFE, SolRandom.randomFloat(Loot.MAX_ROT_SPD), null);
-        game.getObjectManager().addObjDelayed(l);
+        for (int attempt = 0; attempt < 48; attempt++, angle += 137.5f) {
+            float distance = (rock == null ? size / 2 : rock.getRadius()) + radius * (1 + attempt / 6);
+            SolMath.fromAl(lootPosition, angle, distance);
+            lootPosition.add(position);
+            if (clear(lootPosition, radius)) {
+                Vector2 lootVelocity = new Vector2();
+                SolMath.fromAl(lootVelocity, angle, SolRandom.randomFloat(0, Loot.MAX_SPD));
+                lootVelocity.add(velocity);
+                Loot loot = game.getLootBuilder().build(game, lootPosition, item, lootVelocity, Loot.MAX_LIFE,
+                        SolRandom.randomFloat(Loot.MAX_ROT_SPD), null);
+                game.getObjectManager().addObjDelayed(loot);
+                return;
+            }
+        }
     }
 
     @Override
@@ -289,66 +362,22 @@ public class Asteroid implements SolObject {
         Vector2 hitPos,
         DmgType dmgType
     ) {
+        if (life <= 0 || dmg <= 0) {
+            return;
+        }
         life -= dmg;
-
-        if (
-            life > 0 &&
-            size >= MIN_CHIP_PARENT_SZ &&
-            dmgType != DmgType.FIRE &&
-            chipCooldown <= 0 &&
-            dmg >= CHIP_DMG_FRACTION * SZ_TO_LIFE * size * size &&
-            SolRandom.randomFloat(1f) < CHIP_CHANCE
-        ) {
-            chipCooldown = CHIP_COOLDOWN;
-            spawnChip(game, hitPos);
+        if (life <= 0 || (size >= MIN_CHIP_PARENT_SZ && dmgType != DmgType.FIRE && chipCooldown <= 0
+                && dmg >= CHIP_DMG_FRACTION * maxLife(size) && dmg > pendingDamage)) {
+            pendingDamage = dmg;
+            hitDirection.setZero();
+            if (hitPos != null) {
+                hitDirection.set(body.getLocalPoint(hitPos));
+            }
         }
 
         game.getContext()
             .get(SpecialSounds.class)
             .playHit(game, this, hitPos, dmgType);
-    }
-
-    private void spawnChip(SolGame game, Vector2 hitPos) {
-
-        float chipSize =
-            size * SolRandom.randomFloat(.05f, .12f);
-
-        Vector2 chipVelocity = new Vector2();
-
-        float angle = SolRandom.randomFloat(360);
-
-        SolMath.fromAl(
-            chipVelocity,
-            angle,
-            SolRandom.randomFloat(.3f, 1.0f)
-        );
-
-        // inherit parent asteroid momentum
-        chipVelocity.add(this.velocity);
-
-        Vector2 chipPos;
-
-        if (hitPos != null) {
-            chipPos = new Vector2(hitPos);
-        } else {
-            chipPos = new Vector2(position);
-        }
-
-        // spawnChip can be reached from SolContactListener.postSolve(), which Box2D
-        // calls while the world is mid-step - creating a body here would trip its
-        // "world not locked" assertion. Defer the actual build until the step
-        // currently running has returned.
-        game.getObjectManager().runDelayed(() -> {
-            Asteroid chip = game.getAsteroidBuilder().buildNew(
-                game,
-                chipPos,
-                chipVelocity,
-                chipSize,
-                removeController
-            );
-
-            game.getObjectManager().addObjDelayed(chip);
-        });
     }
 
     @Override
@@ -359,7 +388,7 @@ public class Asteroid implements SolObject {
     @Override
     public void receiveForce(Vector2 force, SolGame game, boolean acc) {
         if (acc) {
-            force.scl(mass);
+            force.scl(body.getMass());
         }
         body.applyForceToCenter(force, true);
     }
@@ -368,4 +397,3 @@ public class Asteroid implements SolObject {
         return life;
     }
 }
-

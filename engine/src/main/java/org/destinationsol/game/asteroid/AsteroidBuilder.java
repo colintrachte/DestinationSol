@@ -15,6 +15,7 @@
  */
 package org.destinationsol.game.asteroid;
 
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
@@ -42,7 +43,7 @@ import java.util.List;
 import java.util.Random;
 
 public class AsteroidBuilder {
-    private static final float DENSITY = 10f;
+    static final float DENSITY = 10f;
     private static final float MAX_A_ROT_SPD = .5f;
     private static final float MAX_BALL_SZ = .2f;
     // Each point becomes one Box2D triangle fixture (see RockCollision), so keep this
@@ -51,11 +52,38 @@ public class AsteroidBuilder {
     private static final int MIN_ROCK_POINTS = 6;
     private static final int MAX_ROCK_POINTS = 9;
     private final List<TextureAtlas.AtlasRegion> textures;
+    private final TextureAtlas.AtlasRegion material;
     private final Random rockRandom = new Random();
 
     @Inject
     public AsteroidBuilder() {
-        textures = Assets.listTexturesMatching("engine:asteroid_.*");
+        this(Assets.listTexturesMatching("engine:asteroid_.*"),
+                Assets.getAtlasRegion("engine:rockMaterial", Texture.TextureFilter.Linear));
+    }
+
+    AsteroidBuilder(List<TextureAtlas.AtlasRegion> textures, TextureAtlas.AtlasRegion material) {
+        this.textures = textures;
+        this.material = material;
+    }
+
+    private TextureAtlas.AtlasRegion textureFor(float size) {
+        return size > MAX_BALL_SZ ? material : SolRandom.randomElement(textures);
+    }
+
+    RockMesh generate(float size) {
+        // Procedural silhouette: a jittered-radius perimeter triangulated as a
+        // fan from (0,0). Keep the body origin for rendering even if its mass
+        // center is offset. Only freshly generated rocks get new texture coordinates.
+        int points = rockRandom.nextInt(MIN_ROCK_POINTS, MAX_ROCK_POINTS + 1);
+        RockMesh mesh = AsteroidShape.generate(size / 2, rockRandom.nextFloat(.25f, .45f), points, rockRandom);
+        float scale = rockRandom.nextFloat(.55f, 1f);
+        float x = rockRandom.nextFloat() * (1 - scale);
+        float y = rockRandom.nextFloat() * (1 - scale);
+        for (int i = 0; i < mesh.uvs.length; i += 2) {
+            mesh.uvs[i] = x + scale * mesh.uvs[i];
+            mesh.uvs[i + 1] = y + scale * mesh.uvs[i + 1];
+        }
+        return mesh;
     }
 
     public static Body buildBall(SolGame game, Vector2 position, float angle, float rad, float density, boolean sensor) {
@@ -81,21 +109,30 @@ public class AsteroidBuilder {
     // doesn't consume position
     public Asteroid buildNew(SolGame game, Vector2 position, Vector2 velocity, float size, RemoveController removeController) {
         float rotationSpeed = SolRandom.randomFloat(MAX_A_ROT_SPD);
-        return build(game, position, SolRandom.randomElement(textures), size, SolRandom.randomFloat(180), rotationSpeed, velocity, removeController);
+        return build(game, position, textureFor(size), size, SolRandom.randomFloat(180), rotationSpeed, velocity, removeController);
     }
 
     // doesn't consume position
     public FarAsteroid buildNewFar(Vector2 position, Vector2 velocity, float size, RemoveController removeController) {
         float rotationSpeed = SolRandom.randomFloat(MAX_A_ROT_SPD);
-        return new FarAsteroid(SolRandom.randomElement(textures), new Vector2(position), SolRandom.randomFloat(180), removeController, size, new Vector2(velocity), rotationSpeed);
+        return new FarAsteroid(textureFor(size), new Vector2(position), SolRandom.randomFloat(180), removeController, size, new Vector2(velocity), rotationSpeed);
     }
 
     // doesn't consume position
     public Asteroid build(SolGame game, Vector2 position, TextureAtlas.AtlasRegion texture, float size, float angle, float rotationSpeed, Vector2 velocity, RemoveController removeController) {
 
+        return build(game, position, texture, size, angle, rotationSpeed, velocity, removeController, null, Asteroid.maxLife(size));
+    }
+
+    Asteroid build(SolGame game, Vector2 position, TextureAtlas.AtlasRegion texture, float size, float angle,
+                   float rotationSpeed, Vector2 velocity, RemoveController removeController, RockMesh mesh, float life) {
         ArrayList<Drawable> drawables = new ArrayList<>();
         Body body;
-        if (MAX_BALL_SZ < size) {
+        ProceduralAsteroidDrawable rock = null;
+        if (mesh == null && size > MAX_BALL_SZ) {
+            mesh = generate(size);
+        }
+        if (mesh != null) {
             BodyDef bodyDef = new BodyDef();
             bodyDef.type = BodyDef.BodyType.DynamicBody;
             bodyDef.angle = angle * MathUtils.degRad;
@@ -104,15 +141,10 @@ public class AsteroidBuilder {
             bodyDef.linearDamping = 0;
             body = game.getObjectManager().getWorld().createBody(bodyDef);
 
-            // Procedural silhouette: a jittered-radius perimeter triangulated as a
-            // fan from (0,0), so it rotates about its own visual center by
-            // construction - no mass-data recentering hack needed.
-            int points = SolRandom.randomInt(MIN_ROCK_POINTS, MAX_ROCK_POINTS + 1);
-            float variance = SolRandom.randomFloat(.25f, .45f);
-            RockMesh mesh = AsteroidShape.generate(size / 2, variance, points, rockRandom);
-            RockCollision.attachTriangleFixtures(body, mesh, 1f, DENSITY, Const.FRICTION);
+            RockCollision.attach(body, mesh, DENSITY, Const.FRICTION);
 
-            drawables.add(new ProceduralAsteroidDrawable(mesh, texture, SolColor.WHITE, DrawableLevel.BODIES));
+            rock = new ProceduralAsteroidDrawable(mesh, texture, SolColor.WHITE, DrawableLevel.BODIES);
+            drawables.add(rock);
         } else {
             body = buildBall(game, position, angle, size / 2, DENSITY, false);
             RectSprite s = SpriteManager.createSprite(texture.name, size, 0, 0, new Vector2(), DrawableLevel.BODIES, 0, 0, SolColor.WHITE, false);
@@ -121,7 +153,7 @@ public class AsteroidBuilder {
         body.setAngularVelocity(rotationSpeed);
         body.setLinearVelocity(velocity);
 
-        Asteroid asteroid = new Asteroid(game, texture, body, size, removeController, drawables);
+        Asteroid asteroid = new Asteroid(game, texture, body, size, removeController, drawables, rock, life);
         body.setUserData(asteroid);
         return asteroid;
     }
