@@ -20,6 +20,35 @@ public final class RockCollision {
     private RockCollision() {
     }
 
+    // Box2D accepts up to eight vertices. Use one fixture when the complete
+    // outline is strictly convex, keeping the exact triangle fallback for dents.
+    public static void attach(Body body, RockMesh mesh, float density, float friction) {
+        if (mesh.perimeterCount > 8 || !isConvex(mesh.perimeter)) {
+            attachTriangleFixtures(body, mesh, 1f, density, friction);
+            return;
+        }
+        PolygonShape polygon = new PolygonShape();
+        try {
+            polygon.set(mesh.perimeter);
+            body.createFixture(polygon, density).setFriction(friction);
+        } finally {
+            polygon.dispose();
+        }
+    }
+
+    private static boolean isConvex(float[] xy) {
+        for (int i = 0; i < xy.length; i += 2) {
+            int j = (i + 2) % xy.length;
+            int k = (i + 4) % xy.length;
+            float cross = (xy[j] - xy[i]) * (xy[k + 1] - xy[j + 1])
+                    - (xy[j + 1] - xy[i + 1]) * (xy[k] - xy[j]);
+            if (cross <= 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static void attachTriangleFixtures(Body body, RockMesh mesh, float scale, float density, float friction) {
         float[] tri = new float[6];
         PolygonShape shape = new PolygonShape();
