@@ -119,6 +119,10 @@ The tracked `devBuild` marker enables development mode. Development saves, setti
 
 ### Modules and verification
 
+The [whole-game upgrade plan](todo.md) tracks current priorities, follow-up checks for each system and the original June issue review. A source launch compiles each discovered module before starting the game.
+
+Normal play includes textured asteroid fields, fragments and parallax scenery. Set `asteroidDemos=true` in [debugOptions.ini](engine/src/main/resources/debugOptions.ini) to also exercise the optional Gravity test field, Astro Bodies landmarks and Vector VFX ambient arcs. Leave it off when checking ordinary spawning.
+
 Gradle discovers modules under [modules/](modules/) by `module.json` or an explicit build file. Manifest-only modules use [the shared module convention](build-logic/src/main/groovy/destination-sol-module.gradle). Shared JUnit setup lives in [destination-sol-common.gradle](build-logic/src/main/groovy/destination-sol-common.gradle). Gravity declares its Box2D test natives in [its own build file](modules/gravity/build.gradle).
 
 - [Core](modules/core/) contains the base game content.

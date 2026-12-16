@@ -40,6 +40,8 @@ texture works for lightning; a soft gradient strip reads best for trails. Use
 
 ## Debugging
 
+Set `asteroidDemos=true` in [debugOptions.ini](../../engine/src/main/resources/debugOptions.ini) to enable the ambient asteroid-to-asteroid arc demonstration. Gameplay effects, including the charged asteroid hazard, run independently of this setting.
+
 `VectorEffectsDrawer` logs a throttled heartbeat (≈1 in 120 draws) at DEBUG
 under `org.destinationsol.modules.vfx`, reporting vertex and fork counts. The
 development logging configuration is in `engine/src/main/resources/log4j2-debug.xml`.
