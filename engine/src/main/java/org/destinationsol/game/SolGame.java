@@ -290,6 +290,10 @@ public class SolGame {
         if (!respawnState.isPlayerRespawned()) {
             galaxyFiller.fill(this, hullConfigManager, itemManager, shipConfig.hull.getInternalName().split(":")[0]);
         }
+        if (!shouldSpawnOnGalaxySpawnPosition && shipConfig.getSpawnPos() != null) {
+            // A regenerated station can occupy a previously clear save position.
+            shipConfig.spawnPos = objectManager.clearSpawnPosition(shipConfig.getSpawnPos(), shipConfig.hull.getApproxRadius(), null);
+        }
         hero = new PlayerCreator().createPlayer(shipConfig,
                 shouldSpawnOnGalaxySpawnPosition,
                 respawnState,
@@ -374,7 +378,7 @@ public class SolGame {
         List<SolItem> items;
 
         if (hero.isAlive()) {
-            hull = hero.isTranscendent() ? hero.getTranscendentHero().getShip().getHullConfig() : hero.getHull().config;
+            hull = hero.getHull().config;
             money = hero.getMoney();
             items = new ArrayList<>();
 
@@ -396,28 +400,8 @@ public class SolGame {
             items = respawnState.getRespawnItems();
         }
 
-        SaveManager.writeShips(hull, money, items, hero, hullConfigManager, computeSafeSpawnPosition());
-    }
-
-    private Vector2 computeSafeSpawnPosition() {
-        Vector2 heroPos = hero.getPosition();
-        float heroRadius = hero.getHull().config.getApproxRadius();
-        SolShip heroShip = hero.getShip();
-        for (SolObject obj : objectManager.getObjects()) {
-            if (!obj.hasBody() || obj == heroShip) {
-                continue;
-            }
-            float objRadius = objectManager.getRadius(obj);
-            float safeDistance = objRadius + heroRadius;
-            if (heroPos.dst(obj.getPosition()) < safeDistance) {
-                Vector2 dir = new Vector2(heroPos).sub(obj.getPosition());
-                if (dir.len2() < 0.001f) {
-                    dir.set(1, 0);
-                }
-                return new Vector2(obj.getPosition()).add(dir.nor().scl(safeDistance + 1f));
-            }
-        }
-        return heroPos;
+        Vector2 spawn = objectManager.clearSpawnPosition(hero.getPosition(), hull.getApproxRadius(), hero.getShip());
+        SaveManager.writeShips(hull, money, items, hero, hullConfigManager, spawn);
     }
 
     public GameScreens getScreens() {
@@ -564,30 +548,7 @@ public class SolGame {
             return false;
         }
 
-        List<SolObject> objs = objectManager.getObjects();
-        for (SolObject o : objs) {
-            if (!o.hasBody()) {
-                continue;
-            }
-
-            if (position.dst(o.getPosition()) < radius + objectManager.getRadius(o)) {
-                return false;
-            }
-        }
-
-        for (FarObjData fod : objectManager.getFarObjs()) {
-            FarObject o = fod.fo;
-
-            if (!o.hasBody()) {
-                continue;
-            }
-
-            if (position.dst(o.getPosition()) < radius + o.getRadius()) {
-                return false;
-            }
-        }
-
-        return true;
+        return !objectManager.overlapsBody(position, radius, null, null);
     }
 
     public MapDrawer getMapDrawer() {

@@ -15,6 +15,7 @@
  */
 package org.destinationsol.game;
 
+import com.badlogic.gdx.math.Circle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Box2DDebugRenderer;
 import com.badlogic.gdx.physics.box2d.World;
@@ -184,6 +185,52 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
     public float getPresenceRadius(SolObject o) {
         Float res = getRadius(o);
         return res + Const.MAX_MOVE_SPD * (MAX_RADIUS_RECALC_AWAIT - myRadiusRecalcAwait);
+    }
+
+    // Shared by world placement and saved positions. The optional result holds
+    // the exclusion circle for the candidate centre, including its own radius.
+    boolean overlapsBody(Vector2 position, float radius, SolObject ignore, Circle result) {
+        for (SolObject object : getObjects()) {
+            if (object != ignore && object.hasBody()
+                    && overlaps(position, object.getPosition(), radius + getRadius(object), result)) {
+                return true;
+            }
+        }
+        for (FarObjData data : getFarObjs()) {
+            FarObject object = data.fo;
+            if (object.hasBody() && overlaps(position, object.getPosition(), radius + object.getRadius(), result)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean overlaps(Vector2 position, Vector2 center, float distance, Circle result) {
+        if (position.dst2(center) >= distance * distance) {
+            return false;
+        }
+        if (result != null) {
+            result.set(center, distance);
+        }
+        return true;
+    }
+
+    Vector2 clearSpawnPosition(Vector2 start, float radius, SolObject ignore) {
+        Vector2 position = new Vector2(start);
+        Circle obstacle = new Circle();
+        Vector2 direction = null;
+        // Keep moving along the first escape direction. Passing the far edge
+        // of each circle means a second blocker cannot push us back into it.
+        int remaining = getObjects().size() + getFarObjs().size();
+        while (remaining-- > 0 && overlapsBody(position, radius, ignore, obstacle)) {
+            if (direction == null) {
+                Vector2 offset = new Vector2(position).sub(obstacle.x, obstacle.y);
+                direction = offset.len2() < 0.001f ? new Vector2(1, 0) : offset.nor();
+            }
+            float projection = (position.x - obstacle.x) * direction.x + (position.y - obstacle.y) * direction.y;
+            position.mulAdd(direction, obstacle.radius + 1f - projection);
+        }
+        return position;
     }
 
     public Float getRadius(SolObject o) {
