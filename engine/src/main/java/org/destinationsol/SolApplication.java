@@ -392,6 +392,7 @@ public class SolApplication implements ApplicationListener {
         SpriteManager.clearCache();
 
         Assets.getAssetHelper().dispose();
+        appContext.getBean(ModuleManager.class).dispose();
     }
 
     public SolGame getGame() {
@@ -413,6 +414,18 @@ public class SolApplication implements ApplicationListener {
         inputManager.update(this); // Force an update to remove all the InputManager UI screens
 
         solGame = null;
+        gameContext = null;
+        entitySystemManager = null;
+        factionDisplay = null;
+        // The menu must be able to offer every installed module again, including
+        // content that was deliberately absent from the session we just left.
+        ModuleManager modules = appContext.getBean(ModuleManager.class);
+        var session = modules.getEnvironment();
+        modules.restoreMenuEnvironment();
+        appContext.getBean(AssetHelper.class).switchEnvironment(modules.getEnvironment());
+        if (session != modules.getEnvironment()) {
+            session.close();
+        }
         nuiManager.pushScreen(menuScreens.main);
         entityCreated = false;
     }

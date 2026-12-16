@@ -69,7 +69,6 @@ import org.destinationsol.ui.nui.screens.MainGameScreen;
 import org.destinationsol.world.GalaxyBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.terasology.context.exception.BeanNotFoundException;
 import org.terasology.gestalt.di.BeanContext;
 import org.terasology.gestalt.entitysystem.entity.EntityRef;
 
@@ -204,39 +203,19 @@ public class SolGame {
         onPausedUpdateSystems = new TreeMap<Integer, List<UpdateAwareSystem>>();
         onPausedUpdateSystems.put(0, defaultPausedSystems);
 
-        try {
-            for (Class<?> updateSystemClass : moduleManager.getEnvironment().getSubtypesOf(UpdateAwareSystem.class)) {
-                if (!updateSystemClass.isAnnotationPresent(RegisterUpdateSystem.class)) {
+        for (Class<?> type : moduleManager.getEnvironment().getSubtypesOf(UpdateAwareSystem.class)) {
+            try {
+                RegisterUpdateSystem registration = type.getDeclaredAnnotation(RegisterUpdateSystem.class);
+                if (registration == null) {
                     continue;
                 }
-                RegisterUpdateSystem registerAnnotation = updateSystemClass.getDeclaredAnnotation(RegisterUpdateSystem.class);
-                UpdateAwareSystem system = (UpdateAwareSystem) updateSystemClass.getDeclaredConstructor().newInstance();
-                try {
-                    beanContext.inject(system);
-                } catch (BeanNotFoundException e) {
-                    logger.error("Failed to inject dependencies into update system '{}', skipping", updateSystemClass.getName(), e);
-                    continue;
-                }
-                if (!registerAnnotation.paused()) {
-                    if (!updateSystems.containsKey(registerAnnotation.priority())) {
-                        ArrayList<UpdateAwareSystem> systems = new ArrayList<UpdateAwareSystem>();
-                        systems.add(system);
-                        updateSystems.put(registerAnnotation.priority(), systems);
-                    } else {
-                        updateSystems.get(registerAnnotation.priority()).add(system);
-                    }
-                } else {
-                    if (!onPausedUpdateSystems.containsKey(registerAnnotation.priority())) {
-                        ArrayList<UpdateAwareSystem> systems = new ArrayList<UpdateAwareSystem>();
-                        systems.add(system);
-                        onPausedUpdateSystems.put(registerAnnotation.priority(), systems);
-                    } else {
-                        onPausedUpdateSystems.get(registerAnnotation.priority()).add(system);
-                    }
-                }
+                UpdateAwareSystem system = (UpdateAwareSystem) type.getDeclaredConstructor().newInstance();
+                beanContext.inject(system);
+                var schedule = registration.paused() ? onPausedUpdateSystems : updateSystems;
+                schedule.computeIfAbsent(registration.priority(), ignored -> new ArrayList<>()).add(system);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+                logger.error("Skipping update system '{}' after registration failure", type.getName(), failure);
             }
-        } catch (Exception e) {
-            logger.error("Failed to register update systems from modules", e);
         }
     }
 
@@ -446,18 +425,16 @@ public class SolGame {
     }
 
     public void update() {
-        if (paused) {
-            onPausedUpdateSystems.keySet().forEach(key -> onPausedUpdateSystems.get(key).forEach(system -> system.update(this, timeStep)));
-        } else {
+        if (!paused) {
             updateTime();
-            outer:
-            for (Integer key : updateSystems.keySet()) {
-                for (UpdateAwareSystem system : updateSystems.get(key)) {
-                    system.update(this, timeStep);
-                    if (isEnding) {
-                        break outer;
-                    }
+        }
+        var schedule = paused ? onPausedUpdateSystems : updateSystems;
+        for (List<UpdateAwareSystem> systems : schedule.values()) {
+            for (UpdateAwareSystem system : systems) {
+                if (isEnding) {
+                    return;
                 }
+                system.update(this, timeStep);
             }
         }
     }

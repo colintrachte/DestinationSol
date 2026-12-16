@@ -36,7 +36,6 @@
             {
               "type": "InteractHint",
               "id": "interactHintCENTER",
-              "image": "engine:keyboardKey",
               "layoutInfo": {
                 "use-content-width": true,
                 "use-content-height": true,

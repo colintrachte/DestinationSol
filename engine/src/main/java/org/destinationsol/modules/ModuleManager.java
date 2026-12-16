@@ -217,6 +217,7 @@ public class ModuleManager implements AutoCloseable {
     protected ModuleRegistry registry;
     protected Module engineModule;
     private Set<Module> builtInModules;
+    private ModuleEnvironment menuEnvironment;
 
     @Inject
     public ModuleManager(BeanContext beanContext, ModuleFactory moduleFactory, ModuleRegistry moduleRegistry,
@@ -249,6 +250,7 @@ public class ModuleManager implements AutoCloseable {
 
             logger.info("Loading environment with {} module(s)", requiredModules.size());
             loadEnvironment(requiredModules);
+            menuEnvironment = environment;
         } catch (Exception e) {
             logger.error("Module initialization failed", e);
             throw e;
@@ -257,6 +259,8 @@ public class ModuleManager implements AutoCloseable {
 
     public void loadEnvironment(Set<Module> modules) {
         logger.info("Loading module environment with {} module(s)", modules.size());
+        // The screen owns the user's selection. Built-ins belong to the runtime only.
+        modules = Sets.newHashSet(modules);
         modules.addAll(builtInModules);
 
         StandardPermissionProviderFactory permissionFactory = new StandardPermissionProviderFactory();
@@ -278,6 +282,10 @@ public class ModuleManager implements AutoCloseable {
 
         environment = new ModuleEnvironment(beanContext, modules, permissionFactory, moduleConfig.getClassLoaderSupplier());
         logger.debug("Module environment ready");
+    }
+
+    public void restoreMenuEnvironment() {
+        environment = menuEnvironment;
     }
 
     public ModuleEnvironment getEnvironment() {
@@ -304,6 +312,9 @@ public class ModuleManager implements AutoCloseable {
 
     public void dispose() {
         environment.close();
+        if (menuEnvironment != environment && menuEnvironment != null) {
+            menuEnvironment.close();
+        }
     }
 
     @Override

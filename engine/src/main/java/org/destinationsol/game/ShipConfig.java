@@ -27,7 +27,9 @@ import org.json.JSONObject;
 import org.terasology.gestalt.assets.ResourceUrn;
 
 import java.util.ArrayList;
-import java.util.Set;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Predicate;
 
 public class ShipConfig {
     public final HullConfig hull;
@@ -88,23 +90,22 @@ public class ShipConfig {
     }
 
     public static ShipConfig load(HullConfigManager hullConfigs, String shipName, ItemManager itemManager) {
-        Set<ResourceUrn> configUrnList = Assets.getAssetHelper().listAssets(Json.class, "playerSpawnConfig");
+        return load(hullConfigs, playerSpawns(urn -> true).get(shipName), itemManager);
+    }
 
-        ShipConfig shipConfig = null;
-
-        for (ResourceUrn configUrn : configUrnList) {
-            JSONObject rootNode = Validator.getValidatedJSON(configUrn.toString(), "engine:schemaPlayerSpawnConfig");
-
-            if (rootNode.keySet().contains(shipName) && rootNode.get(shipName) instanceof JSONObject) {
-                shipConfig = load(hullConfigs, rootNode.has(shipName) ? rootNode.getJSONObject(shipName) : null, itemManager);
-            }
-
-            if (shipConfig != null) {
-                break;
+    // The menu previews a subset of the installed modules. Gameplay resolves
+    // the same names after the selected environment has been loaded.
+    public static Map<String, JSONObject> playerSpawns(Predicate<ResourceUrn> include) {
+        Map<String, JSONObject> spawns = new LinkedHashMap<>();
+        for (ResourceUrn urn : Assets.getAssetHelper().listAssets(Json.class, "playerSpawnConfig")) {
+            if (include.test(urn)) {
+                JSONObject config = Validator.getValidatedJSON(urn.toString(), "engine:schemaPlayerSpawnConfig");
+                for (String name : config.keySet()) {
+                    spawns.putIfAbsent(name, config.getJSONObject(name));
+                }
             }
         }
-
-        return shipConfig;
+        return spawns;
     }
 
     public static ShipConfig load(HullConfigManager hullConfigs, JSONObject rootNode, ItemManager itemManager) {

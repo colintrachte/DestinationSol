@@ -17,8 +17,7 @@ package org.destinationsol.ui.nui.screens.mainMenu;
 
 import org.destinationsol.SolApplication;
 import org.destinationsol.assets.Assets;
-import org.destinationsol.assets.json.Json;
-import org.destinationsol.assets.json.Validator;
+import org.destinationsol.game.ShipConfig;
 import org.destinationsol.game.WorldConfig;
 import org.destinationsol.game.planet.SystemsBuilder;
 import org.destinationsol.modules.ModuleManager;
@@ -28,28 +27,23 @@ import org.destinationsol.ui.nui.widgets.KeyActivatedButton;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.terasology.gestalt.assets.ResourceUrn;
-import org.terasology.gestalt.module.Module;
-import org.terasology.gestalt.naming.Name;
 import org.terasology.nui.Canvas;
-import org.terasology.nui.UITextureRegion;
 import org.terasology.nui.backends.libgdx.GDXInputUtil;
 import org.terasology.nui.widgets.UIButton;
 import org.terasology.nui.widgets.UIImage;
 
 import javax.inject.Inject;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 public class NewShipScreen extends NUIScreenLayer {
     private static final Logger logger = LoggerFactory.getLogger(NewShipScreen.class);
     private final SolApplication solApplication;
     private final ModuleManager moduleManager;
     private int playerSpawnConfigIndex = 0;
-    private List<String> playerSpawnConfigNames = new ArrayList<>();
-    private List<UITextureRegion> playerSpawnConfigTextures = new ArrayList<>();
+    private List<String> shipNames = List.of();
+    private Map<String, JSONObject> spawns = Map.of();
     private WorldConfig worldConfig;
 
     @Inject
@@ -75,30 +69,11 @@ public class NewShipScreen extends NUIScreenLayer {
             ((UIButton)button).setText("Systems: " + worldConfig.getNumberOfSystems());
         });
 
-        for (ResourceUrn configUrn : Assets.getAssetHelper().listAssets(Json.class, "playerSpawnConfig")) {
-            JSONObject playerSpawnConfigs = Validator.getValidatedJSON(configUrn.toString(), "engine:schemaPlayerSpawnConfig");
-            playerSpawnConfigNames.addAll(playerSpawnConfigs.keySet());
-            for (String spawnConfigName : playerSpawnConfigs.keySet()) {
-                JSONObject playerSpawnConfig = playerSpawnConfigs.getJSONObject(spawnConfigName);
-                try {
-                    playerSpawnConfigTextures.add(Assets.getDSTexture(playerSpawnConfig.getString("hull")).getUiTexture());
-                } catch (RuntimeException e) {
-                    logger.error("Failed to load ship texture!", e);
-                    // Null values will not render any texture.
-                    playerSpawnConfigTextures.add(null);
-                }
+        find("startingShipButton", UIButton.class).subscribe(button -> {
+            if (!shipNames.isEmpty()) {
+                playerSpawnConfigIndex = (playerSpawnConfigIndex + 1) % shipNames.size();
+                showSelection();
             }
-        }
-
-        UIImage shipPreviewImage = find("shipPreviewImage", UIImage.class);
-        shipPreviewImage.setImage(playerSpawnConfigTextures.get(playerSpawnConfigIndex));
-
-        UIButton startingShipButton = find("startingShipButton", UIButton.class);
-        startingShipButton.setText("Starting Ship: " + playerSpawnConfigNames.get(playerSpawnConfigIndex));
-        startingShipButton.subscribe(button -> {
-            playerSpawnConfigIndex = (playerSpawnConfigIndex + 1) % playerSpawnConfigNames.size();
-            ((UIButton)button).setText("Starting Ship: " + playerSpawnConfigNames.get(playerSpawnConfigIndex));
-            shipPreviewImage.setImage(playerSpawnConfigTextures.get(playerSpawnConfigIndex));
         });
 
         UIButton modulesButton = find("modulesButton", UIButton.class);
@@ -112,8 +87,11 @@ public class NewShipScreen extends NUIScreenLayer {
         KeyActivatedButton okButton = find("okButton", KeyActivatedButton.class);
         okButton.setKey(GDXInputUtil.GDXToNuiKey(solApplication.getOptions().getKeyShoot()));
         okButton.subscribe(button -> {
+            if (shipNames.isEmpty()) {
+                return;
+            }
             LoadingScreen loadingScreen = solApplication.getMenuScreens().loading;
-            loadingScreen.setMode(false, playerSpawnConfigNames.get(playerSpawnConfigIndex), true, worldConfig);
+            loadingScreen.setMode(false, shipNames.get(playerSpawnConfigIndex), true, worldConfig);
             nuiManager.setScreen(loadingScreen);
         });
 
@@ -128,44 +106,33 @@ public class NewShipScreen extends NUIScreenLayer {
     public void onAdded() {
         worldConfig.setSeed(System.currentTimeMillis());
 
-        String currentShip = playerSpawnConfigNames.isEmpty() ? null : playerSpawnConfigNames.get(playerSpawnConfigIndex);
-        playerSpawnConfigNames.clear();
-        playerSpawnConfigTextures.clear();
-
-        Set<ResourceUrn> configUrns = Assets.getAssetHelper().listAssets(Json.class, "playerSpawnConfig");
-        for (Module module : worldConfig.getModules()) {
-            ResourceUrn configUrn = new ResourceUrn(module.getId(), new Name("playerSpawnConfig"));
-            if (configUrns.contains(configUrn)) {
-                JSONObject playerSpawnConfigs = Validator.getValidatedJSON(configUrn.toString(), "engine:schemaPlayerSpawnConfig");
-                playerSpawnConfigNames.addAll(playerSpawnConfigs.keySet());
-                for (String spawnConfigName : playerSpawnConfigs.keySet()) {
-                    JSONObject playerSpawnConfig = playerSpawnConfigs.getJSONObject(spawnConfigName);
-                    try {
-                        playerSpawnConfigTextures.add(Assets.getDSTexture(playerSpawnConfig.getString("hull")).getUiTexture());
-                    } catch (RuntimeException e) {
-                        logger.error("Failed to load ship texture!", e);
-                        playerSpawnConfigTextures.add(null);
-                    }
-                }
-            }
-        }
-
+        String currentShip = shipNames.isEmpty() ? null : shipNames.get(playerSpawnConfigIndex);
+        spawns = ShipConfig.playerSpawns(urn -> worldConfig.getModules().stream()
+                .anyMatch(module -> module.getId().equals(urn.getModuleName())));
+        shipNames = List.copyOf(spawns.keySet());
         // Restore selection if the ship is still available, otherwise reset to first.
-        if (currentShip != null && playerSpawnConfigNames.contains(currentShip)) {
-            playerSpawnConfigIndex = playerSpawnConfigNames.indexOf(currentShip);
-        } else {
-            playerSpawnConfigIndex = 0;
+        playerSpawnConfigIndex = currentShip == null ? 0 : Math.max(0, shipNames.indexOf(currentShip));
+        showSelection();
+    }
+
+    private void showSelection() {
+        UIButton change = find("startingShipButton", UIButton.class);
+        UIImage preview = find("shipPreviewImage", UIImage.class);
+        change.setEnabled(!shipNames.isEmpty());
+        find("okButton", KeyActivatedButton.class).setEnabled(!shipNames.isEmpty());
+        if (shipNames.isEmpty()) {
+            change.setText("Enable a ship module");
+            preview.setImage(null);
+            return;
         }
 
-        if (!playerSpawnConfigNames.isEmpty()) {
-            UIButton startingShipButton = find("startingShipButton", UIButton.class);
-            if (startingShipButton != null) {
-                startingShipButton.setText("Starting Ship: " + playerSpawnConfigNames.get(playerSpawnConfigIndex));
-            }
-            UIImage shipPreviewImage = find("shipPreviewImage", UIImage.class);
-            if (shipPreviewImage != null) {
-                shipPreviewImage.setImage(playerSpawnConfigTextures.get(playerSpawnConfigIndex));
-            }
+        String ship = shipNames.get(playerSpawnConfigIndex);
+        change.setText("Starting Ship: " + ship);
+        try {
+            preview.setImage(Assets.getDSTexture(spawns.get(ship).getString("hull")).getUiTexture());
+        } catch (RuntimeException e) {
+            logger.error("Failed to load ship texture for {}", ship, e);
+            preview.setImage(null);
         }
     }
 
