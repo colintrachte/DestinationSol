@@ -33,6 +33,7 @@ public class DebugOptions {
     public static String FORCE_PLANET_TYPE = "";
     public static String FORCE_SYSTEM_TYPE = "";
     public static boolean NO_OBJS = false;
+    public static boolean ASTEROID_DEMOS = false;
     public static boolean SPAWN_ECS_ASTEROID = false;
 
     // Presentation
@@ -66,6 +67,7 @@ public class DebugOptions {
         FORCE_PLANET_TYPE = r.getString("forcePlanetType", FORCE_PLANET_TYPE);
         FORCE_SYSTEM_TYPE = r.getString("forceSystemType", FORCE_SYSTEM_TYPE);
         NO_OBJS = r.getBoolean("noObjs", NO_OBJS);
+        ASTEROID_DEMOS = r.getBoolean("asteroidDemos", ASTEROID_DEMOS);
         SPAWN_ECS_ASTEROID = r.getBoolean("spawnECSAsteroid", SPAWN_ECS_ASTEROID);
         NO_DRAS = r.getBoolean("noDras", NO_DRAS);
         ZOOM_OVERRIDE = r.getFloat("zoomOverride", ZOOM_OVERRIDE);

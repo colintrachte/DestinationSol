@@ -237,11 +237,10 @@ public class ChunkFiller {
         }
 
         for (int i = 0; i < count; i++) {
-            Optional<Vector2> asteroidPosition = getFreeRndPos(game, chunkCenter);
-            asteroidPosition.ifPresent(asteroidPos -> {
-                float minSz = forBelt ? MIN_BELT_A_SZ : MIN_SYS_A_SZ;
-                float maxSz = forBelt ? MAX_BELT_A_SZ : MAX_SYS_A_SZ;
-                float sz = SolRandom.randomFloat(minSz, maxSz);
+            float minSz = forBelt ? MIN_BELT_A_SZ : MIN_SYS_A_SZ;
+            float maxSz = forBelt ? MAX_BELT_A_SZ : MAX_SYS_A_SZ;
+            float sz = SolRandom.randomFloat(minSz, maxSz);
+            getFreeRndPos(game, chunkCenter, sz / 2 + .04f).ifPresent(asteroidPos -> {
                 Vector2 velocity = new Vector2();
                 SolMath.fromAl(velocity, SolRandom.randomFloat(180), MAX_A_SPD);
 
@@ -386,9 +385,13 @@ public class ChunkFiller {
      * @return A random, unoccupied position in a chunk centered around chunkCenter, relative to the entire map, or <code>null</code> if within 100 tries no unoccupied position has been found
      */
     private Optional<Vector2> getFreeRndPos(SolGame game, Vector2 chunkCenter) {
+        return getFreeRndPos(game, chunkCenter, 0);
+    }
+
+    private Optional<Vector2> getFreeRndPos(SolGame game, Vector2 chunkCenter, float radius) {
         for (int i = 0; i < 100; i++) {
             Vector2 position = getRndPos(chunkCenter);
-            if (game.isPlaceEmpty(position, true)) {
+            if (game.isPlaceEmpty(position, true, radius)) {
                 return Optional.of(position);
             }
         }

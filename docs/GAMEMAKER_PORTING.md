@@ -417,11 +417,12 @@ until the belt visibly bends.
 
 ### 8.1 Seeing it in-game (the built-in demo)
 
-So you don't have to go hunting for a belt, two throwaway demo systems make both
-features visible the moment a game starts:
+Set `asteroidDemos=true` in `debugOptions.ini` to see both spawning demos
+without hunting for a belt. Normal play uses chunk generation. The yellow ECS
+test rock has its own `spawnECSAsteroid` flag. Both options default to off.
 
 - `modules/gravity/.../systems/DemoAsteroidSpawner` — once the hero exists, drops
-  a ring of 16 low-velocity asteroids around your ship (and logs
+  a ring of up to 16 low-velocity asteroids around your ship (and logs
   `Demo: spawned 16 asteroids…` at INFO). With zero starting velocity, the
   `AstroGravitySystem` immediately begins pulling them toward the nearest planet
   or sun, so you can watch them drift.
@@ -431,14 +432,13 @@ features visible the moment a game starts:
   proof the `vfx` module renders through the engine's `Drawable`/`GameDrawer`
   pipeline (`LightningDrawable`).
 
-- `modules/astro-bodies/.../systems/DemoRockSystem` — drops 6 procedurally-shaped
+- `modules/astro-bodies/.../systems/DemoRockSystem` — drops 10 procedurally-shaped
   rocks near the ship, each a unique random silhouette drawn with its triangle
-  fan (logs `Demo: spawned 6 procedural rocks…`). This is the visible proof of
+  fan (logs `Demo: spawned 10 procedural rocks…`). This is the visible proof of
   `AsteroidShape` / `ProceduralRockDrawable`.
 
 All are auto-wired via `@RegisterUpdateSystem` and spawn only normal engine
-objects — no engine edit. They're clearly marked as demos; delete any class to
-remove it. If you see the `Demo: spawned…` log lines, drifting ring asteroids,
+objects — no engine edit. Disable the demos by switching the flag off. If you see the `Demo: spawned…` log lines, drifting ring asteroids,
 crackling arcs, and procedural rock outlines, the whole pipeline — module
 discovery, update registration, gravity, vector VFX, and procedural geometry —
 is working end to end.

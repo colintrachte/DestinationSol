@@ -4,6 +4,7 @@ package org.destinationsol.modules.gravity.systems;
 
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
+import org.destinationsol.game.DebugOptions;
 import org.destinationsol.game.Hero;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.UpdateAwareSystem;
@@ -48,7 +49,7 @@ public class DemoAsteroidSpawner implements UpdateAwareSystem {
 
     @Override
     public void update(SolGame game, float timeStep) {
-        if (done) {
+        if (done || !DebugOptions.ASTEROID_DEMOS || DebugOptions.NO_OBJS) {
             return;
         }
         Hero hero = game.getHero();
@@ -62,7 +63,7 @@ public class DemoAsteroidSpawner implements UpdateAwareSystem {
         int spawned = 0;
         for (int i = 0; i < COUNT; i++) {
             float size = MathUtils.random(MIN_SIZE, MAX_SIZE);
-            Vector2 pos = findNonOverlappingSpot(heroPos, size, placedPositions, placedSizes, i);
+            Vector2 pos = findNonOverlappingSpot(game, heroPos, size, placedPositions, placedSizes, i);
             if (pos == null) {
                 continue;
             }
@@ -80,7 +81,7 @@ public class DemoAsteroidSpawner implements UpdateAwareSystem {
 
     // Retries at random ring/angle offsets until a spot clears every already-placed
     // rock by at least the sum of their radii plus a safety margin, or gives up.
-    private Vector2 findNonOverlappingSpot(Vector2 heroPos, float size, List<Vector2> placedPositions,
+    private Vector2 findNonOverlappingSpot(SolGame game, Vector2 heroPos, float size, List<Vector2> placedPositions,
                                             List<Float> placedSizes, int slot) {
         for (int attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS; attempt++) {
             float angle = slot * (360f / COUNT) + MathUtils.random(-8f, 8f);
@@ -95,7 +96,7 @@ public class DemoAsteroidSpawner implements UpdateAwareSystem {
                     break;
                 }
             }
-            if (!overlaps) {
+            if (!overlaps && game.isPlaceEmpty(pos, true, size / 2 + MIN_SEPARATION)) {
                 return pos;
             }
         }

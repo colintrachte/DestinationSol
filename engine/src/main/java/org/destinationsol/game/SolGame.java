@@ -549,9 +549,13 @@ public class SolGame {
     }
 
     public boolean isPlaceEmpty(Vector2 position, boolean considerPlanets) {
+        return isPlaceEmpty(position, considerPlanets, 0);
+    }
+
+    public boolean isPlaceEmpty(Vector2 position, boolean considerPlanets, float radius) {
         if (considerPlanets) {
             Planet np = planetManager.getNearestPlanet(position);
-            boolean inPlanet = np.getPosition().dst(position) < np.getFullHeight();
+            boolean inPlanet = np.getPosition().dst(position) < radius + np.getFullHeight();
 
             if (inPlanet) {
                 return false;
@@ -559,7 +563,7 @@ public class SolGame {
         }
 
         SolarSystem ns = planetManager.getNearestSystem(position);
-        if (ns.getPosition().dst(position) < SunSingleton.SUN_HOT_RAD) {
+        if (ns.getPosition().dst(position) < radius + SunSingleton.SUN_HOT_RAD) {
             return false;
         }
 
@@ -569,7 +573,7 @@ public class SolGame {
                 continue;
             }
 
-            if (position.dst(o.getPosition()) < objectManager.getRadius(o)) {
+            if (position.dst(o.getPosition()) < radius + objectManager.getRadius(o)) {
                 return false;
             }
         }
@@ -581,7 +585,7 @@ public class SolGame {
                 continue;
             }
 
-            if (position.dst(o.getPosition()) < o.getRadius()) {
+            if (position.dst(o.getPosition()) < radius + o.getRadius()) {
                 return false;
             }
         }

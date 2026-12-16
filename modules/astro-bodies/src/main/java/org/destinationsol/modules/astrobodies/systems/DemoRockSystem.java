@@ -5,6 +5,7 @@ package org.destinationsol.modules.astrobodies.systems;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
+import org.destinationsol.game.DebugOptions;
 import org.destinationsol.game.Hero;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.UpdateAwareSystem;
@@ -48,7 +49,7 @@ public class DemoRockSystem implements UpdateAwareSystem {
 
     @Override
     public void update(SolGame game, float timeStep) {
-        if (done) {
+        if (done || !DebugOptions.ASTEROID_DEMOS || DebugOptions.NO_OBJS) {
             return;
         }
         Hero hero = game.getHero();

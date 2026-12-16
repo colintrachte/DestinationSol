@@ -45,6 +45,20 @@ public class DestroySpawnedAsteroidAroundHeroStep extends DestroyObjectsStep {
     }
     private static final int MAX_PLACEMENT_ATTEMPTS = 50;
 
+    private float retryIn;
+
+    @Override
+    public boolean checkComplete(float timeStep) {
+        if (objects[0] != null) {
+            return super.checkComplete(timeStep);
+        }
+        retryIn -= timeStep;
+        if (retryIn <= 0) {
+            start();
+        }
+        return false;
+    }
+
     @Override
     public void start() {
         Hero hero = game.getHero();
@@ -52,18 +66,21 @@ public class DestroySpawnedAsteroidAroundHeroStep extends DestroyObjectsStep {
         // isPlaceEmpty(..., true) also rejects positions inside a planet's atmosphere.
         // If the hero starts within minDistance+spawnRadius of a planet, every candidate
         // in range would fail that check forever - bound the search instead of hanging.
-        for (int attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS && !game.isPlaceEmpty(asteroidPosition, true); attempt++) {
+        for (int attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS; attempt++) {
             asteroidPosition.set(
                     hero.getPosition().x + SolRandom.randomFloat(minDistance, minDistance + spawnRadius),
                     hero.getPosition().y + SolRandom.randomFloat(minDistance, minDistance + spawnRadius)
             );
+            if (game.isPlaceEmpty(asteroidPosition, true, .54f)) {
+                Asteroid asteroid = game.getAsteroidBuilder().buildNew(game, asteroidPosition, Vector2.Zero, 1.0f, null);
+                objects[0] = new TrackedSolObjectWrapper(asteroid);
+                game.getObjectManager().addObjDelayed(asteroid);
+                super.start();
+                return;
+            }
         }
-
-        Asteroid asteroid = game.getAsteroidBuilder().buildNew(game, asteroidPosition, Vector2.Zero, 1.0f, null);
-        objects[0] = new TrackedSolObjectWrapper(asteroid);
-        game.getObjectManager().addObjDelayed(asteroid);
-
-        super.start();
+        // Give the player time to move into open space instead of forcing an overlap.
+        retryIn = .5f;
     }
 
 }

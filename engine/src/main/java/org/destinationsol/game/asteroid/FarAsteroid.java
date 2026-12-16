@@ -58,7 +58,7 @@ public class FarAsteroid implements FarObject {
 
     @Override
     public float getRadius() {
-        return size;
+        return size / 2;
     }
 
     @Override
