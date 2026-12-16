@@ -181,8 +181,14 @@ public class Asteroid implements SolObject {
         // Contact callbacks run inside World.step(). Queue only the impact
         // data there and change fixtures here, after Box2D unlocks the world.
         if (life > 0 && pendingDamage > 0) {
-            fracture(game, false);
-            chipCooldown = CHIP_COOLDOWN;
+            if (size >= MIN_CHIP_PARENT_SZ && pendingDamage >= CHIP_DMG_FRACTION * maxLife(size)) {
+                fracture(game, false);
+                chipCooldown = CHIP_COOLDOWN;
+            } else {
+                // Small direct hits leave a dust puff at the surface without
+                // spending the chip cooldown or creating another solid body.
+                game.getSpecialEffects().asteroidDust(game, body.getWorldPoint(hitDirection).cpy(), velocity, size * .12f);
+            }
             pendingDamage = 0;
         }
         if (chipCooldown > 0) {
@@ -356,8 +362,9 @@ public class Asteroid implements SolObject {
             return;
         }
         life -= dmg;
-        if (life <= 0 || (size >= MIN_CHIP_PARENT_SZ && dmgType != DmgType.FIRE && chipCooldown <= 0
-                && dmg >= CHIP_DMG_FRACTION * maxLife(size) && dmg > pendingDamage)) {
+        boolean surfaceHit = hitPos != null && dmgType != DmgType.FIRE
+                && (dmgType != DmgType.CRASH || dmg >= CHIP_DMG_FRACTION * maxLife(size));
+        if (life <= 0 || (surfaceHit && chipCooldown <= 0 && dmg > pendingDamage)) {
             pendingDamage = dmg;
             hitDirection.setZero();
             if (hitPos != null) {

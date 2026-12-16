@@ -4,7 +4,10 @@ package org.destinationsol.game.asteroid;
 
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.physics.box2d.Body;
+import com.badlogic.gdx.physics.box2d.Contact;
 import com.badlogic.gdx.physics.box2d.World;
+import com.badlogic.gdx.utils.Array;
 import org.destinationsol.assets.sound.SpecialSounds;
 import org.destinationsol.game.DmgType;
 import org.destinationsol.game.FarObject;
@@ -108,6 +111,17 @@ class AsteroidTest implements Box2DInitializer, AssetsHelperInitializer {
     }
 
     @Test
+    void tinyHitOnlyRaisesDust() {
+        Asteroid parent = rock(0, 0);
+        RockMesh intact = mesh(parent);
+        parent.receiveDmg(1, game, Vector2.X, DmgType.ENERGY);
+        parent.update(game);
+        assertSame(intact, mesh(parent));
+        assertTrue(spawned.isEmpty());
+        verify(game.getSpecialEffects()).asteroidDust(eq(game), eq(Vector2.X), any(), anyFloat());
+    }
+
+    @Test
     void minorHitRemovesMaterialAndCreatesOnlyAFadingParticle() {
         Asteroid parent = rock(0, 0);
         float original = mesh(parent).area();
@@ -160,6 +174,40 @@ class AsteroidTest implements Box2DInitializer, AssetsHelperInitializer {
         }
         assertFalse(parent.isSeparatingFrom(chip));
         assertEquals(1, spawned.size());
+    }
+
+    @Test
+    void box2dRestoresSiblingContactsEvenIfStillTouching() {
+        Asteroid parent = rock(0, 0);
+        parent.receiveDmg(40, game, Vector2.X, DmgType.ENERGY);
+        parent.update(game);
+        Asteroid chip = (Asteroid) spawned.getFirst();
+        Array<Body> bodies = new Array<>();
+        world.getBodies(bodies);
+        for (Body body : bodies) {
+            if (body.getUserData() == chip) {
+                body.setTransform(chip.getPosition().cpy().sub(.13f, 0), 0);
+            }
+            body.setLinearVelocity(0, 0);
+        }
+        for (int step = 0; step < 6; step++) {
+            boolean grace = parent.isSeparatingFrom(chip);
+            world.step(game.getTimeStep(), 6, 2);
+            boolean touching = false;
+            for (Contact contact : world.getContactList()) {
+                if (contact.isTouching()) {
+                    touching = true;
+                    assertEquals(!grace, contact.isEnabled());
+                }
+            }
+            assertTrue(touching);
+            if (!grace) {
+                return;
+            }
+            parent.update(game);
+            chip.update(game);
+        }
+        fail("Sibling contact stayed disabled");
     }
 
     @Test
