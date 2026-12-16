@@ -443,21 +443,32 @@ crackling arcs, and procedural rock outlines, the whole pipeline — module
 discovery, update registration, gravity, vector VFX, and procedural geometry —
 is working end to end.
 
-### 8.1.1 Layers: background landmark vs. playfield
+### 8.1.1 Asteroid layers and fracture
 
-Because a 2D game is faking 3D space, every space body is one of two kinds, and
-the kind drives visuals, physics, and danger:
+ChunkFiller places three layers using the belt or system density. Decorative
+rocks are seeded per chunk and share the playfield material. Only the playfield
+uses Box2D, gravity or the charged-asteroid hazard.
 
-- **Background landmark** (astro-bodies `DemoRockSystem` → `ProceduralRockDrawable`
+- **Background** uses FAR_DECO_1 with cool, subdued rock textures. The
+  optional wireframe landmarks (astro-bodies `DemoRockSystem` → `ProceduralRockDrawable`
   on a `FAR_DECO_*` level). Drawn faded and cool-tinted, parallax-scrolling
   slower than the playfield and behind it, fixed in space, with **no gravity and
   no collision**. These are scenery/navigation landmarks. Lightning around them
   is purely cosmetic.
 - **Playfield** (engine asteroids). Full gravity (`AstroGravitySystem`), full
   collision, and **hazardous** lightning.
+- **Foreground** uses NEAR_DECO in belts, moves faster than the camera and
+  fades near the projected positions of physical objects.
 
 The parallax + fade is what makes it instantly readable which rocks you can hit
 and which are distant backdrop, instead of everything sitting on the same plane.
+
+Gameplay rocks carry their mesh and remaining health through near/far transitions.
+A hit cuts along a chord near the struck face. The two outlines inherit matching
+texture coordinates. Tiny or obstructed pieces fade as particles. Solid pieces
+start with a small gap and share a brief, pair-specific contact exemption.
+Fixture changes happen after the physics step. A fatal impact replaces any
+queued chip and creates at most two pieces.
 
 ### 8.1.2 Charged-asteroid hazard and the shields-only damage rule
 

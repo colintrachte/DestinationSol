@@ -27,12 +27,12 @@ keeps only what's specific to its own decorative use case.
 | File | Role |
 |------|------|
 | `org.destinationsol.game.asteroid.procedural.AsteroidShape` (engine) | Pure, deterministic generator → `RockMesh`. Unit-tested. |
-| `org.destinationsol.game.asteroid.procedural.RockMesh` (engine) | Perimeter + vertices + uvs + fan indices. |
-| `org.destinationsol.game.asteroid.procedural.RockCollision` (engine) | Attaches one Box2D triangle fixture per fan triangle — exact concave collision. Used by `AsteroidBuilder`. |
+| `org.destinationsol.game.asteroid.procedural.RockMesh` (engine) | Perimeter, vertices, UVs and triangle indices for intact or fractured rocks. |
+| `org.destinationsol.game.asteroid.procedural.RockCollision` (engine) | Uses one convex fixture where possible and one triangle fixture per mesh triangle for exact concave collision. Used by `AsteroidBuilder`. |
 | `ProceduralRockDrawable` (this module) | Renders outline + fan spokes through `GameDrawer` for **background landmark** rocks — faded, parallax, no physics. |
-| `systems/DemoRockSystem` (this module) | Spawns a few decorative procedural rocks near the hero so you can see them. |
+| `systems/DemoRockSystem` (this module) | Set `asteroidDemos=true` in `debugOptions.ini` to spawn wireframe landmarks around the hero. |
 
-Real playfield asteroids (full collision, hazards) render through the engine's
+Normal chunk scenery and playfield asteroids (full collision, hazards) render through the engine's
 `org.destinationsol.game.asteroid.ProceduralAsteroidDrawable`, which fills the
 mesh with the asteroid's texture via a `PolygonSpriteBatch` pass rather than
 drawing an outline. This module's `ProceduralRockDrawable` intentionally stays

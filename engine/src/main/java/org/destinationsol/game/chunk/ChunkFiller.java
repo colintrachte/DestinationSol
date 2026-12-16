@@ -52,6 +52,7 @@ import org.destinationsol.world.generators.SolarSystemGenerator;
 
 import java.util.ArrayList;
 import java.util.Optional;
+import java.util.Random;
 
 public class ChunkFiller {
     private static final float DUST_DENSITY = .2f;
@@ -234,6 +235,18 @@ public class ChunkFiller {
         int count = getEntityCount(density);
         if (count == 0) {
             return;
+        }
+
+        // Keep scenery stable when revisiting a chunk. A separate stream also
+        // leaves physical placement independent of decorative density.
+        Random scenery = new Random(chunkCenter.hashCode());
+        int backgroundCount = Math.min(8, (count + 1) / 2);
+        int foregroundCount = Math.min(2, count / 8);
+        for (int i = 0; i < backgroundCount + foregroundCount; i++) {
+            Vector2 pos = chunkCenter.cpy().add((scenery.nextFloat() - .5f) * Const.CHUNK_SIZE,
+                    (scenery.nextFloat() - .5f) * Const.CHUNK_SIZE);
+            game.getObjectManager().addFarObjNow(game.getAsteroidBuilder()
+                    .scenery(pos, remover, i >= backgroundCount, scenery));
         }
 
         for (int i = 0; i < count; i++) {

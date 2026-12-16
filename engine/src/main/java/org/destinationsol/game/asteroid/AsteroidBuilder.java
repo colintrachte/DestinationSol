@@ -15,6 +15,7 @@
  */
 package org.destinationsol.game.asteroid;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.MathUtils;
@@ -34,6 +35,7 @@ import org.destinationsol.game.asteroid.procedural.RockCollision;
 import org.destinationsol.game.asteroid.procedural.RockMesh;
 import org.destinationsol.game.drawables.Drawable;
 import org.destinationsol.game.drawables.DrawableLevel;
+import org.destinationsol.game.drawables.FarDrawable;
 import org.destinationsol.game.drawables.RectSprite;
 import org.destinationsol.game.drawables.SpriteManager;
 
@@ -57,28 +59,31 @@ public class AsteroidBuilder {
 
     @Inject
     public AsteroidBuilder() {
-        this(Assets.listTexturesMatching("engine:asteroid_.*"),
-                Assets.getAtlasRegion("engine:rockMaterial", Texture.TextureFilter.Linear));
-    }
-
-    AsteroidBuilder(List<TextureAtlas.AtlasRegion> textures, TextureAtlas.AtlasRegion material) {
-        this.textures = textures;
-        this.material = material;
+        textures = Assets.listTexturesMatching("engine:asteroid_.*");
+        material = Assets.getAtlasRegion("engine:rockMaterial", Texture.TextureFilter.Linear);
     }
 
     private TextureAtlas.AtlasRegion textureFor(float size) {
         return size > MAX_BALL_SZ ? material : SolRandom.randomElement(textures);
     }
 
-    RockMesh generate(float size) {
+    public FarDrawable scenery(Vector2 position, RemoveController remover, boolean foreground, Random random) {
+        float size = foreground ? random.nextFloat(.45f, 1.1f) : random.nextFloat(1.4f, 3.8f);
+        Color tint = foreground ? new Color(.65f, .6f, .6f, .38f) : new Color(.65f, .7f, .88f, .54f);
+        DrawableLevel level = foreground ? DrawableLevel.NEAR_DECO : DrawableLevel.FAR_DECO_1;
+        Drawable rock = new ProceduralAsteroidDrawable(generate(size, random), material, tint, level);
+        return new FarDrawable(List.of(rock), position, new Vector2(), remover, false);
+    }
+
+    private RockMesh generate(float size, Random random) {
         // Procedural silhouette: a jittered-radius perimeter triangulated as a
         // fan from (0,0). Keep the body origin for rendering even if its mass
         // center is offset. Only freshly generated rocks get new texture coordinates.
-        int points = rockRandom.nextInt(MIN_ROCK_POINTS, MAX_ROCK_POINTS + 1);
-        RockMesh mesh = AsteroidShape.generate(size / 2, rockRandom.nextFloat(.25f, .45f), points, rockRandom);
-        float scale = rockRandom.nextFloat(.55f, 1f);
-        float x = rockRandom.nextFloat() * (1 - scale);
-        float y = rockRandom.nextFloat() * (1 - scale);
+        int points = random.nextInt(MIN_ROCK_POINTS, MAX_ROCK_POINTS + 1);
+        RockMesh mesh = AsteroidShape.generate(size / 2, random.nextFloat(.25f, .45f), points, random);
+        float scale = random.nextFloat(.55f, 1f);
+        float x = random.nextFloat() * (1 - scale);
+        float y = random.nextFloat() * (1 - scale);
         for (int i = 0; i < mesh.uvs.length; i += 2) {
             mesh.uvs[i] = x + scale * mesh.uvs[i];
             mesh.uvs[i + 1] = y + scale * mesh.uvs[i + 1];
@@ -130,7 +135,7 @@ public class AsteroidBuilder {
         Body body;
         ProceduralAsteroidDrawable rock = null;
         if (mesh == null && size > MAX_BALL_SZ) {
-            mesh = generate(size);
+            mesh = generate(size, rockRandom);
         }
         if (mesh != null) {
             BodyDef bodyDef = new BodyDef();

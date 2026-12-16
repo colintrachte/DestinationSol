@@ -8,13 +8,17 @@ import com.badlogic.gdx.physics.box2d.World;
 import org.destinationsol.assets.sound.SpecialSounds;
 import org.destinationsol.game.DmgType;
 import org.destinationsol.game.FarObject;
+import org.destinationsol.game.GameDrawer;
 import org.destinationsol.game.SolContactListener;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.SolObject;
 import org.destinationsol.game.asteroid.procedural.AsteroidShape;
 import org.destinationsol.game.asteroid.procedural.RockMesh;
 import org.destinationsol.game.particle.DSParticleEmitter;
+import org.destinationsol.testingUtilities.MockGL;
+import org.destinationsol.testsupport.AssetsHelperInitializer;
 import org.destinationsol.testsupport.Box2DInitializer;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,15 +30,17 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-class AsteroidTest implements Box2DInitializer {
+class AsteroidTest implements Box2DInitializer, AssetsHelperInitializer {
     private final SolGame game = mock(SolGame.class, RETURNS_DEEP_STUBS);
     private final TextureAtlas.AtlasRegion texture = mock(TextureAtlas.AtlasRegion.class);
-    private final AsteroidBuilder builder = new AsteroidBuilder(List.of(), texture);
+    private AsteroidBuilder builder;
     private final List<SolObject> spawned = new ArrayList<>();
     private World world;
 
     @BeforeEach
     void setup() {
+        MockGL.install();
+        builder = new AsteroidBuilder();
         world = new World(Vector2.Zero, true);
         SpecialSounds sounds = mock(SpecialSounds.class);
         world.setContactListener(new SolContactListener(() -> game, sounds));
@@ -62,6 +68,43 @@ class AsteroidTest implements Box2DInitializer {
 
     private RockMesh mesh(Asteroid rock) {
         return ((ProceduralAsteroidDrawable) rock.getDrawables().getFirst()).mesh();
+    }
+
+    @Test
+    void sceneryUsesRealMaterialAndParallaxWithoutPhysics() {
+        when(game.getCam().getPosition()).thenReturn(new Vector2(1, 0));
+        when(game.getObjectManager().getObjects()).thenReturn(List.of());
+        for (boolean foreground : new boolean[]{true, false}) {
+            FarObject far = builder.scenery(new Vector2(4, 0), null, foreground, new Random(17));
+            SolObject object = far.toObject(game);
+            assertFalse(far.hasBody());
+            assertFalse(object.hasBody());
+            assertFalse(object.receivesGravity());
+            var drawable = object.getDrawables().getFirst();
+            assertEquals("engine:rockMaterial", drawable.getTexture().name);
+            GameDrawer drawer = mock(GameDrawer.class);
+            drawable.prepare(object);
+            drawable.draw(drawer, game);
+            ArgumentCaptor<float[]> vertices = ArgumentCaptor.forClass(float[].class);
+            verify(drawer).drawMesh(eq(drawable.getTexture()), vertices.capture(), any());
+            assertEquals(foreground ? 5f : 3f, vertices.getValue()[0], .001f);
+        }
+        assertEquals(0, world.getBodyCount());
+    }
+
+    @Test
+    void foregroundDoesNotCoverTheShip() {
+        when(game.getCam().getPosition()).thenReturn(Vector2.Zero);
+        SolObject ship = mock(SolObject.class);
+        when(ship.hasBody()).thenReturn(true);
+        when(ship.getPosition()).thenReturn(Vector2.Zero);
+        when(game.getObjectManager().getObjects()).thenReturn(List.of(ship));
+        SolObject near = builder.scenery(new Vector2(), null, true, new Random(9)).toObject(game);
+        var drawable = near.getDrawables().getFirst();
+        GameDrawer drawer = mock(GameDrawer.class);
+        drawable.prepare(near);
+        drawable.draw(drawer, game);
+        verify(drawer, never()).drawMesh(any(), any(), any());
     }
 
     @Test
