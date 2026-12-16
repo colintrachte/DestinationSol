@@ -44,19 +44,17 @@ public class TakeItems extends InventoryOperationsScreen {
         takeButton.setText("Take");
         takeButton.setKey(GDXInputUtil.GDXToNuiKey(solApplication.getOptions().getKeyShoot()));
         takeButton.subscribe(button -> {
-            SolItem selectedItem = inventoryScreen.getSelectedItem();
-            Hero hero = solApplication.getGame().getHero();
-
-            target.getItemContainer().remove(selectedItem);
-            hero.getItemContainer().add(selectedItem);
-            inventoryScreen.updateItemRows();
+            SolGame game = solApplication.getGame();
+            if (target != null && game.getHero().isNonTranscendent()) {
+                transfer(game, inventoryScreen, inventoryScreen.getSelectedItem(), game.getHero().getItemContainer(), target);
+            }
         });
         actionButtons[0] = takeButton;
     }
 
     @Override
     public ItemContainer getItems(SolGame game) {
-        return target.getItemContainer();
+        return target == null ? null : target.getItemContainer();
     }
 
     @Override

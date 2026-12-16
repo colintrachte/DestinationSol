@@ -15,7 +15,6 @@
  */
 package org.destinationsol.game.screens;
 
-import org.destinationsol.GameOptions;
 import org.destinationsol.SolApplication;
 import org.destinationsol.game.Hero;
 import org.destinationsol.game.SolGame;
@@ -33,7 +32,7 @@ import org.terasology.nui.widgets.UIButton;
  * The sold items are moved into the vendor's inventory.
  */
 public class SellItems extends InventoryOperationsScreen {
-    private static float PERC = .8f;
+    private static final float PERC = .8f;
 
     private final UIButton[] actionButtons = new UIButton[1];
 
@@ -48,17 +47,15 @@ public class SellItems extends InventoryOperationsScreen {
         sellButton.subscribe(button -> {
             SolGame game = solApplication.getGame();
             Hero hero = game.getHero();
-            SolItem selectedItem = inventoryScreen.getSelectedItem();
             TalkScreen talkScreen = game.getScreens().talkScreen;
-            SolShip target = talkScreen.getTarget();
-
-            ItemContainer itemContainer = hero.getItemContainer();
-            inventoryScreen.setSelected(itemContainer.getSelectionAfterRemove(inventoryScreen.getSelected()));
-            itemContainer.remove(selectedItem);
-            target.getTradeContainer().getItems().add(selectedItem);
-            hero.setMoney(hero.getMoney() + selectedItem.getPrice() * PERC);
-
-            inventoryScreen.updateItemRows();
+            if (talkScreen.isTargetFar(hero)) {
+                return;
+            }
+            SolItem item = inventoryScreen.getSelectedItem();
+            ItemContainer stock = talkScreen.getTarget().getTradeContainer().getItems();
+            if (canRelinquish(item, solApplication.getOptions()) && transfer(game, inventoryScreen, item, stock, hero.getShip())) {
+                hero.setMoney(hero.getMoney() + priceFor(item));
+            }
         });
         actionButtons[0] = sellButton;
     }
@@ -103,7 +100,7 @@ public class SellItems extends InventoryOperationsScreen {
         SolShip target = talkScreen.getTarget();
         Hero hero = game.getHero();
         if (talkScreen.isTargetFar(hero)) {
-            solApplication.getInputManager().setScreen(solApplication, game.getScreens().oldMainGameScreen);
+            solApplication.getNuiManager().removeScreen(inventoryScreen);
             return;
         }
         SolItem selItem = inventoryScreen.getSelectedItem();
@@ -113,7 +110,7 @@ public class SellItems extends InventoryOperationsScreen {
             return;
         }
 
-        boolean isWornAndCanBeSold = isItemEquippedAndSellable(selItem, solApplication.getOptions());
+        boolean isWornAndCanBeSold = canRelinquish(selItem, solApplication.getOptions());
         boolean enabled = isItemSellable(selItem, target);
 
         if (enabled && isWornAndCanBeSold) {
@@ -132,8 +129,4 @@ public class SellItems extends InventoryOperationsScreen {
         return target.getTradeContainer().getItems().canAdd(item);
     }
 
-    // Return true if the item is not worn, or is worn and canSellEquippedItems is true
-    private boolean isItemEquippedAndSellable(SolItem item, GameOptions options) {
-        return (item.isEquipped() == 0 || options.canSellEquippedItems);
-    }
 }

@@ -49,17 +49,22 @@ public class ChangeShipScreen extends InventoryOperationsScreen {
         changeButton.subscribe(button -> {
             SolGame game = solApplication.getGame();
             Hero hero = game.getHero();
-            SolItem selectedItem = inventoryScreen.getSelectedItem();
+            if (game.getScreens().talkScreen.isTargetFar(hero)
+                    || !(inventoryScreen.getSelectedItem() instanceof ShipItem selectedItem)
+                    || !hasMoneyToBuyShip(hero, selectedItem) || isSameShip(hero, selectedItem)) {
+                return;
+            }
 
-            hero.setMoney(hero.getMoney() - selectedItem.getPrice());
-            changeShip(game, hero, (ShipItem) selectedItem);
+            hero.setMoney(hero.getMoney() - priceFor(selectedItem));
+            changeShip(game, hero, selectedItem);
         });
         actionButtons[0] = changeButton;
     }
 
     @Override
     public ItemContainer getItems(SolGame game) {
-        return game.getScreens().talkScreen.getTarget().getTradeContainer().getShips();
+        var target = game.getScreens().talkScreen.getTarget();
+        return target == null ? null : target.getTradeContainer().getShips();
     }
 
     @Override
@@ -78,7 +83,7 @@ public class ChangeShipScreen extends InventoryOperationsScreen {
         Hero hero = game.getHero();
         TalkScreen talkScreen = game.getScreens().talkScreen;
         if (talkScreen.isTargetFar(hero)) {
-            solApplication.getInputManager().setScreen(solApplication, game.getScreens().oldMainGameScreen);
+            solApplication.getNuiManager().removeScreen(inventoryScreen);
             return;
         }
 
@@ -105,7 +110,7 @@ public class ChangeShipScreen extends InventoryOperationsScreen {
     }
 
     private boolean hasMoneyToBuyShip(Hero hero, SolItem shipToBuy) {
-        return hero.getMoney() >= shipToBuy.getPrice();
+        return hero.getMoney() >= priceFor(shipToBuy);
     }
 
     private boolean isSameShip(Hero hero, SolItem shipToBuy) {

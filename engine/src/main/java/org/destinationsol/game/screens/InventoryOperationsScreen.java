@@ -15,10 +15,12 @@
  */
 package org.destinationsol.game.screens;
 
+import org.destinationsol.GameOptions;
 import org.destinationsol.SolApplication;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.item.ItemContainer;
 import org.destinationsol.game.item.SolItem;
+import org.destinationsol.game.ship.SolShip;
 import org.destinationsol.ui.SolUiBaseScreen;
 import org.destinationsol.ui.nui.screens.InventoryScreen;
 import org.terasology.nui.widgets.UIButton;
@@ -35,6 +37,33 @@ public abstract class InventoryOperationsScreen extends SolUiBaseScreen {
 
     public float getPriceMul() {
         return 1;
+    }
+
+    public float priceFor(SolItem item) {
+        return item.getPrice() * getPriceMul();
+    }
+
+    // Return true if the item is not worn, or is worn and canSellEquippedItems is true.
+    protected boolean canRelinquish(SolItem item, GameOptions options) {
+        return item != null && (item.isEquipped() == 0 || options.canSellEquippedItems);
+    }
+
+    // Recheck both inventories at activation. A key repeat can arrive before
+    // the next UI update. Only a ship's personal inventory has an equipment owner.
+    protected boolean transfer(SolGame game, InventoryScreen screen, SolItem item,
+                               ItemContainer destination, SolShip owner) {
+        ItemContainer source = getItems(game);
+        if (item == null || source == null || source == destination || !source.contains(item) || !destination.canAdd(item)) {
+            return false;
+        }
+        var next = source.getSelectionAfterRemove(screen.getSelected());
+        if (owner != null && item.isEquipped() > 0) {
+            owner.maybeUnequip(game, item, true);
+        }
+        source.remove(item);
+        destination.add(item);
+        screen.setSelected(next);
+        return true;
     }
 
     public abstract String getHeader();

@@ -86,10 +86,12 @@ public class ShowInventory extends InventoryOperationsScreen {
         dropButton.setKey(GDXInputUtil.GDXToNuiKey(gameOptions.getKeyDrop()));
         dropButton.subscribe(button -> {
             SolItem selItem = inventoryScreen.getSelectedItem();
+            if (selItem == null) {
+                return;
+            }
             ItemContainer itemContainer = target.getItemContainer();
             List<SolItem> newSelection = itemContainer.getSelectionAfterRemove(inventoryScreen.getSelected());
             target.dropItem(solApplication.getGame(), selItem);
-            inventoryScreen.updateItemRows();
 
             inventoryScreen.setSelected(newSelection);
         });

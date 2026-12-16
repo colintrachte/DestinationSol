@@ -47,26 +47,34 @@ public class BuyItemsScreen extends InventoryOperationsScreen {
             SolGame game = solApplication.getGame();
             Hero hero = game.getHero();
             TalkScreen talkScreen = game.getScreens().talkScreen;
-            SolShip target = talkScreen.getTarget();
-            SolItem selectedItem = inventoryScreen.getSelectedItem();
-            if (selectedItem == null) {
+            if (talkScreen.isTargetFar(hero)) {
                 return;
             }
-
-            float priceMul = target.getTradeContainer().getPriceMultiplier();
-            target.getTradeContainer().getItems().remove(selectedItem);
-            hero.getItemContainer().add(selectedItem);
-            hero.setMoney(hero.getMoney() - selectedItem.getPrice() * priceMul);
-            solApplication.getGame().getFactionMan().reportEvent(hero.getFaction(), target.getFaction(), DefaultReputationEvent.BOUGHT_ITEM);
-
-            inventoryScreen.updateItemRows();
+            SolShip target = talkScreen.getTarget();
+            if (purchase(game, inventoryScreen, hero)) {
+                game.getFactionMan().reportEvent(hero.getFaction(), target.getFaction(), DefaultReputationEvent.BOUGHT_ITEM);
+            }
         });
         actionButtons[0] = buyButton;
     }
 
+    boolean purchase(SolGame game, InventoryScreen screen, Hero hero) {
+        SolItem item = screen.getSelectedItem();
+        if (item == null) {
+            return false;
+        }
+        float price = priceFor(item);
+        if (hero.getMoney() >= price && transfer(game, screen, item, hero.getItemContainer(), null)) {
+            hero.setMoney(hero.getMoney() - price);
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public ItemContainer getItems(SolGame game) {
-        return game.getScreens().talkScreen.getTarget().getTradeContainer().getItems();
+        SolShip target = game.getScreens().talkScreen.getTarget();
+        return target == null ? null : target.getTradeContainer().getItems();
     }
 
     @Override
@@ -106,8 +114,7 @@ public class BuyItemsScreen extends InventoryOperationsScreen {
             return;
         }
         SolItem selItem = inventoryScreen.getSelectedItem();
-        float priceMul = talkScreen.getTarget().getTradeContainer().getPriceMultiplier();
-        boolean enabled = selItem != null && hero.getMoney() >= selItem.getPrice() * priceMul && hero.getItemContainer().canAdd(selItem);
+        boolean enabled = selItem != null && hero.getMoney() >= priceFor(selItem) && hero.getItemContainer().canAdd(selItem);
         UIButton buyButton = actionButtons[0];
         buyButton.setText(enabled ? "Buy" : "---");
         buyButton.setEnabled(enabled);

@@ -41,11 +41,15 @@ public class HireShipsScreen extends InventoryOperationsScreen {
         hireButton.subscribe(button -> {
             SolGame game = solApplication.getGame();
             Hero hero = game.getHero();
-            SolItem selectedItem = inventoryScreen.getSelectedItem();
+            if (game.getScreens().talkScreen.isTargetFar(hero)
+                    || !(inventoryScreen.getSelectedItem() instanceof MercItem selectedItem)
+                    || hero.getMoney() < priceFor(selectedItem)) {
+                return;
+            }
 
-            boolean hired = MercenaryUtils.createMerc(game, hero, (MercItem) selectedItem);
+            boolean hired = MercenaryUtils.createMerc(game, hero, selectedItem);
             if (hired) {
-                hero.setMoney(hero.getMoney() - selectedItem.getPrice());
+                hero.setMoney(hero.getMoney() - priceFor(selectedItem));
             }
         });
         actionButtons[0] = hireButton;
@@ -53,7 +57,8 @@ public class HireShipsScreen extends InventoryOperationsScreen {
 
     @Override
     public ItemContainer getItems(SolGame game) {
-        return game.getScreens().talkScreen.getTarget().getTradeContainer().getMercs();
+        var target = game.getScreens().talkScreen.getTarget();
+        return target == null ? null : target.getTradeContainer().getMercs();
     }
 
     @Override
@@ -76,13 +81,13 @@ public class HireShipsScreen extends InventoryOperationsScreen {
         Hero hero = game.getHero();
         TalkScreen talkScreen = game.getScreens().talkScreen;
         if (talkScreen.isTargetFar(hero)) {
-            solApplication.getInputManager().setScreen(solApplication, game.getScreens().oldMainGameScreen);
+            solApplication.getNuiManager().removeScreen(inventoryScreen);
             return;
         }
 
         UIButton hireButton = actionButtons[0];
         SolItem selItem = inventoryScreen.getSelectedItem();
-        boolean enabled = selItem != null && hero.getMoney() >= selItem.getPrice();
+        boolean enabled = selItem != null && hero.getMoney() >= priceFor(selItem);
         hireButton.setText(enabled ? "Hire" : "---");
         hireButton.setEnabled(enabled);
     }

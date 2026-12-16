@@ -201,9 +201,17 @@ public class InventoryScreen extends NUIScreenLayer {
     public void update(float delta) {
         super.update(delta);
 
+        if (solApplication.getGame().getHero().isTranscendent()) {
+            solApplication.getNuiManager().removeScreen(this);
+            return;
+        }
+        ItemContainer items = inventoryOperations.getItems(solApplication.getGame());
+        if (items == null) {
+            solApplication.getNuiManager().removeScreen(this);
+            return;
+        }
         if (solApplication.getGame().getHero().getShip() == showInventory.getTarget() || inventoryOperations == sellItems) {
             int itemNo = page * Const.ITEM_GROUPS_PER_PAGE;
-            ItemContainer items = inventoryOperations.getItems(solApplication.getGame());
             Iterator<UIWidget> rowIterator = inventoryRows.iterator();
             rowIterator.next(); // Skip header
             while (rowIterator.hasNext()) {
@@ -228,7 +236,11 @@ public class InventoryScreen extends NUIScreenLayer {
         super.onRemoved();
 
         if (inventoryOperations != null) {
-            inventoryOperations.getItems(solApplication.getGame()).markAllAsSeen();
+            var game = solApplication.getGame();
+            ItemContainer items = game == null || game.getHero().isTranscendent() ? null : inventoryOperations.getItems(game);
+            if (items != null) {
+                items.markAllAsSeen();
+            }
             inventoryActionButtons.removeAllWidgets();
         }
     }
@@ -241,6 +253,9 @@ public class InventoryScreen extends NUIScreenLayer {
 
         if (event.isDown()) {
             ItemContainer items = inventoryOperations.getItems(solApplication.getGame());
+            if (items == null || items.groupCount() == 0) {
+                return false;
+            }
             if (event.getKey() == GDXInputUtil.GDXToNuiKey(solApplication.getOptions().getKeyUp())) {
                 if (selectedIndex < 1 && previousButton.isEnabled()) {
                     selectedIndex = Const.ITEM_GROUPS_PER_PAGE - 1;
@@ -296,7 +311,7 @@ public class InventoryScreen extends NUIScreenLayer {
 
         int itemGroupIndex = selectedIndex + page * Const.ITEM_GROUPS_PER_PAGE;
         ItemContainer items = inventoryOperations.getItems(solApplication.getGame());
-        if (itemGroupIndex >= items.groupCount()) {
+        if (items == null || itemGroupIndex >= items.groupCount()) {
             return null;
         }
 
@@ -596,7 +611,7 @@ public class InventoryScreen extends NUIScreenLayer {
 
                 itemQuantityLabel.setText(itemGroup.size() > 1 ? "x" + itemGroup.size() : "");
 
-                itemPriceLabel.setText(inventoryOperations.getPriceMul() > 0 ? "$" + sample.getPrice() * inventoryOperations.getPriceMul() : "");
+                itemPriceLabel.setText(inventoryOperations.getPriceMul() > 0 ? "$" + inventoryOperations.priceFor(sample) : "");
 
                 itemButton.setEnabled(true);
             }

@@ -43,14 +43,11 @@ public class GiveItemsScreen extends InventoryOperationsScreen {
         giveButton.setText("Give");
         giveButton.setKey(GDXInputUtil.GDXToNuiKey(solApplication.getOptions().getKeySellItem()));
         giveButton.subscribe(button -> {
-            Hero hero = solApplication.getGame().getHero();
-            SolItem selectedItem = inventoryScreen.getSelectedItem();
-
-            ItemContainer itemContainer = hero.getItemContainer();
-            inventoryScreen.setSelected(itemContainer.getSelectionAfterRemove(inventoryScreen.getSelected()));
-            itemContainer.remove(selectedItem);
-            target.getItemContainer().add(selectedItem);
-            inventoryScreen.updateItemRows();
+            SolGame game = solApplication.getGame();
+            SolItem item = inventoryScreen.getSelectedItem();
+            if (target != null && game.getHero().isNonTranscendent() && isItemEquippedAndGiveable(item, solApplication.getOptions())) {
+                transfer(game, inventoryScreen, item, target.getItemContainer(), game.getHero().getShip());
+            }
         });
         actionButtons[0] = giveButton;
     }
@@ -114,7 +111,7 @@ public class GiveItemsScreen extends InventoryOperationsScreen {
      * @return True if the item can be given
      */
     private boolean isItemGiveable(SolItem item, SolShip target) {
-        return target.getItemContainer().canAdd(item);
+        return target != null && target.getItemContainer().canAdd(item);
     }
 
     /**
@@ -125,7 +122,7 @@ public class GiveItemsScreen extends InventoryOperationsScreen {
      * @return True if the item is unequipped or equipped items can be sold
      */
     private boolean isItemEquippedAndGiveable(SolItem item, GameOptions options) {
-        return (item.isEquipped() == 0 || options.canSellEquippedItems);
+        return canRelinquish(item, options);
     }
 
     /**
