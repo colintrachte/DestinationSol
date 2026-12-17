@@ -15,55 +15,15 @@
  */
 package org.destinationsol.game.sound;
 
-import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.math.Vector2;
-import org.destinationsol.Const;
-import org.destinationsol.assets.Assets;
-import org.destinationsol.assets.sound.OggSound;
 import org.destinationsol.assets.sound.PlayableSound;
 import org.destinationsol.common.Nullable;
-import org.destinationsol.common.SolMath;
-import org.destinationsol.common.SolRandom;
-import org.destinationsol.game.DebugOptions;
-import org.destinationsol.game.GameDrawer;
-import org.destinationsol.game.Hero;
-import org.destinationsol.game.SolCam;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.SolObject;
-import org.destinationsol.game.planet.Planet;
 
-import java.util.HashMap;
-import java.util.Map;
-
-public class OggSoundManager {
-    // private static Logger logger = LoggerFactory.getLogger(OggSoundManager.class);
-    private final Map<String, OggSound> soundMap;
-    private final Map<SolObject, Map<OggSound, Float>> loopedSoundMap;
-    private final DebugHintDrawer debugHintDrawer;
-
-    private float myLoopAwait;
-
-    public OggSoundManager() {
-        this.soundMap = new HashMap<>();
-        this.loopedSoundMap = new HashMap<>();
-        this.debugHintDrawer = new DebugHintDrawer();
-    }
-
-    public OggSound getSound(String path) {
-        return getSound(path, 1.0f);
-    }
-
-    public OggSound getSound(String path, float basePitch) {
-        if (soundMap.containsKey(path)) {
-            return soundMap.get(path);
-        }
-
-        OggSound sound = Assets.getSound(path);
-        sound.setBasePitch(basePitch);
-        soundMap.put(path, sound);
-        return sound;
-    }
-
+// Keep the original module entry point while sharing the asset manager's
+// validation, volume, pitch, loop scheduling and playback implementation.
+public class OggSoundManager extends org.destinationsol.assets.sound.OggSoundManager {
     /**
      * Plays a sound. Source must not be null.
      *
@@ -71,69 +31,9 @@ public class OggSoundManager {
      * @param source           bearer of a sound. Must not be null for looped sounds
      * @param volumeMultiplier multiplier for sound volume
      */
+    @Override
     public void play(SolGame game, PlayableSound playableSound, @Nullable Vector2 position, @Nullable SolObject source, float volumeMultiplier) {
-        if (playableSound == null) {
-            return;
-        }
-
-        OggSound sound = playableSound.getOggSound();
-        // logger.debug("Playing sound: {}", sound.getUrn().toString());
-
-        // Perform some initial argument validation
-        if (position == null) {
-            if (source == null) {
-                throw new AssertionError("Either position or source must be non-null");
-            }
-            position = source.getPosition();
-        }
-        if (source == null && sound.getLoopTime() > 0) {
-            throw new AssertionError("Attempted to loop a sound without a parent object: " + sound.getUrn());
-        }
-
-        // Calculate the volume multiplier for the sound
-        float globalVolumeMultiplier = game.getSolApplication().getOptions().sfxVolume.getVolume();
-        if (globalVolumeMultiplier == 0) {
-            return;
-        }
-
-        Vector2 cameraPosition = game.getCam().getPosition();
-        Planet nearestPlanet = game.getPlanetManager().getNearestPlanet();
-
-        float airPercentage = 0;
-        if (nearestPlanet.getConfig().skyConfig != null) {
-            float distanceToAtmosphere = cameraPosition.dst(nearestPlanet.getPosition()) - nearestPlanet.getGroundHeight() - Const.ATM_HEIGHT / 2;
-            airPercentage = SolMath.clamp(1 - distanceToAtmosphere / (Const.ATM_HEIGHT / 2));
-        }
-        if (DebugOptions.SOUND_IN_SPACE) {
-            airPercentage = 1;
-        }
-
-        float maxSoundDist = 1 + 1.5f * Const.CAM_VIEW_DIST_GROUND * airPercentage;
-
-        Hero hero = game.getHero();
-        float soundRadius = hero.isTranscendent() ? 0 : hero.getHull().config.getApproxRadius();
-        float distance = position.dst(cameraPosition) - soundRadius;
-        float distanceMultiplier = SolMath.clamp(1 - distance / maxSoundDist);
-
-        float volume = sound.getBaseVolume() * volumeMultiplier * distanceMultiplier * globalVolumeMultiplier;
-
-        if (volume <= 0) {
-            return;
-        }
-
-        // Calculate the pitch for the sound
-        float pitch = SolRandom.randomFloat(.97f, 1.03f) * game.getTimeFactor() * playableSound.getBasePitch();
-
-        if (skipLooped(source, sound, game.getTime())) {
-            return;
-        }
-
-        if (DebugOptions.SOUND_INFO) {
-            debugHintDrawer.add(source, position, sound.toString());
-        }
-
-        Sound gdxSound = sound.getSound();
-        gdxSound.play(volume, pitch, 0);
+        super.play(game, playableSound, position, source, volumeMultiplier);
     }
 
     /**
@@ -142,58 +42,12 @@ public class OggSoundManager {
      * @param position position of a sound. If null, source.getPosition() will be used
      * @param source   bearer of a sound. Must not be null for looped sounds
      */
+    @Override
     public void play(SolGame game, PlayableSound sound, @Nullable Vector2 position, @Nullable SolObject source) {
         this.play(game, sound, position, source, 1f);
     }
 
-    private boolean skipLooped(SolObject source, OggSound sound, float time) {
-        if (sound.getLoopTime() == 0) {
-            return false;
-        }
-
-        boolean playing;
-        Map<OggSound, Float> looped = loopedSoundMap.get(source);
-        if (looped == null) {
-            looped = new HashMap<>();
-            loopedSoundMap.put(source, looped);
-            playing = false;
-        } else {
-            Float endTime = looped.get(sound);
-            if (endTime == null || endTime <= time) {
-                looped.put(sound, time + sound.getLoopTime()); // argh, performance loss
-                playing = false;
-            } else {
-                playing = time < endTime;
-            }
-        }
-        return playing;
-    }
-
-    public void drawDebug(GameDrawer drawer, SolCam solCam) {
-        if (DebugOptions.SOUND_INFO) {
-            debugHintDrawer.draw(drawer, solCam);
-        }
-    }
-
     public void update(SolGame game) {
-        if (DebugOptions.SOUND_INFO) {
-            debugHintDrawer.update(game);
-        }
-
-        myLoopAwait -= game.getTimeStep();
-        if (myLoopAwait <= 0) {
-            myLoopAwait = 30;
-            cleanLooped(game);
-        }
-    }
-
-    private void cleanLooped(SolGame game) {
-        loopedSoundMap.keySet().removeIf(o -> o.shouldBeRemoved(game));
-    }
-
-    public void dispose() {
-        for (OggSound sound : soundMap.values()) {
-            sound.doDispose();
-        }
+        super.update(game, game.getTimeStep());
     }
 }

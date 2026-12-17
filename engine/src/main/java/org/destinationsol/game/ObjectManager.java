@@ -272,6 +272,9 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
             return;
         }
         myRadii.remove(o);
+        if (game.getSoundManager() != null) {
+            game.getSoundManager().stopSource(o);
+        }
         o.onRemove(game);
         drawableManager.removeObject(o);
     }

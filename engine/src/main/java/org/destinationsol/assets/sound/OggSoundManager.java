@@ -68,11 +68,29 @@ public class OggSoundManager implements UpdateAwareSystem {
     private final Map<String, OggSound> soundMap;
     /**
      * A container for working with looping sounds. Looped sounds are stored here per-object, and this map is every
-     * while cleared, on basis provided by calling each object's {@link SolObject#shouldBeRemoved(SolGame)} method.
+     * while cleared. Explicit removal stops the source before its native body is destroyed.
+     * This covers objects removed through {@link SolObject#shouldBeRemoved(SolGame)} and transfers to far space.
      * {@code SolObject} is the object the sound belongs to, inner map's {@code OggSound} is the sound in question,
-     * {@code Float} is an absolute time the sound will stop playing. (Absolute as in not relative to the current time)
+     * The loop retains the playback ID and an absolute time the sound will stop playing. (Absolute as in not relative to the current time)
      */
-    private final Map<SolObject, Map<OggSound, Float>> loopedSoundMap;
+    private final Map<SolObject, Map<OggSound, Loop>> loopedSoundMap;
+
+    // Gestalt's bean processor cannot visit record components inside an injected class.
+    private static final class Loop {
+        private final float until;
+        private final Sound backend;
+        private final long id;
+
+        Loop(float until, Sound backend, long id) {
+            this.until = until;
+            this.backend = backend;
+            this.id = id;
+        }
+
+        void stop() {
+            backend.stop(id);
+        }
+    }
     /**
      * Used for drawing debug hints when {@link DebugOptions#SOUND_INFO} flag is set. See
      * {@link #drawDebug(GameDrawer, SolCam)} for more info.
@@ -82,12 +100,16 @@ public class OggSoundManager implements UpdateAwareSystem {
 
     /**
      * This is used only in {@link #update(SolGame, float)}, and is used for ensuring some more resource expensive operations
-     * happen only once in a while. This variable functions as millisecond countdown, with {@code <= 0} values meaning
+     * happen only once in a while. This variable functions as game-time countdown, with {@code <= 0} values meaning
      * "Do the operations now".
      */
     private float myLoopAwait;
     private final Provider<SolApplication> applicationProvider;
 
+
+    protected OggSoundManager() {
+        this(null);
+    }
 
     @Inject
     public OggSoundManager(Provider<SolApplication> applicationProvider) {
@@ -155,7 +177,7 @@ public class OggSoundManager implements UpdateAwareSystem {
      * @param volumeMultiplier Multiplier for sound volume.
      */
     public void play(SolGame game, PlayableSound playableSound, @Nullable Vector2 position, @Nullable SolObject source, float volumeMultiplier) {
-        if (playableSound == null) {
+        if (playableSound == null || DebugOptions.NO_SOUND) {
             return;
         }
 
@@ -181,16 +203,11 @@ public class OggSoundManager implements UpdateAwareSystem {
         // Calculate the pitch for the sound
         float pitch = SolRandom.randomFloat(.97f, 1.03f) * game.getTimeFactor() * playableSound.getBasePitch();
 
-        if (skipLooped(source, sound, game.getTime())) {
-            return;
-        }
-
         if (DebugOptions.SOUND_INFO) {
             debugHintDrawer.add(source, position, sound.toString());
         }
 
-        Sound gdxSound = sound.getSound();
-        gdxSound.play(volume, pitch, 0);
+        playOnce(source, sound, game.getTime(), volume, pitch);
     }
 
     /**
@@ -206,13 +223,17 @@ public class OggSoundManager implements UpdateAwareSystem {
      * @return Volume the sound should play at.
      */
     private float getVolume(SolGame game, Vector2 position, float volumeMultiplier, OggSound sound, SolCam solCam) {
-        float globalVolumeMultiplier = applicationProvider.get().getOptions().sfxVolume.getVolume();
+        var application = applicationProvider == null ? game.getSolApplication() : applicationProvider.get();
+        float globalVolumeMultiplier = application.getOptions().sfxVolume.getVolume();
+        if (globalVolumeMultiplier <= 0) {
+            return 0;
+        }
 
         Vector2 cameraPosition = solCam.getPosition();
         Planet nearestPlanet = game.getPlanetManager().getNearestPlanet();
 
         float airPercentage = 0;
-        if (nearestPlanet.getConfig().skyConfig != null) {
+        if (nearestPlanet != null && nearestPlanet.getConfig().skyConfig != null) {
             float distanceToAtmosphere = cameraPosition.dst(nearestPlanet.getPosition()) - nearestPlanet.getGroundHeight() - Const.ATM_HEIGHT / 2;
             airPercentage = SolMath.clamp(1 - distanceToAtmosphere / (Const.ATM_HEIGHT / 2));
         }
@@ -242,24 +263,36 @@ public class OggSoundManager implements UpdateAwareSystem {
      * @return true when sound should not be played because of loop, false otherwise.
      */
     private boolean skipLooped(SolObject source, OggSound sound, float time) {
-        if (sound.getLoopTime() == 0) {
-            return false;
-        }
+        var loops = loopedSoundMap.get(source);
+        Loop active = loops == null ? null : loops.get(sound);
+        return active != null && time < active.until;
+    }
 
-        Map<OggSound, Float> looped = loopedSoundMap.get(source);
-        if (looped == null) {
-            looped = new HashMap<>();
-            loopedSoundMap.put(source, looped);
-            return false;
-        } else {
-            Float endTime = looped.get(sound);
-            if (endTime == null || endTime <= time) {
-                looped.put(sound, time + sound.getLoopTime()); // argh, performance loss
-                return false;
-            } else {
-                return true;
-            }
+    void playOnce(SolObject source, OggSound sound, float time, float volume, float pitch) {
+        Sound backend = sound.getSound();
+        if (backend == null || skipLooped(source, sound, time)) {
+            return;
         }
+        long id = backend.play(volume, pitch, 0);
+        if (id != -1 && sound.getLoopTime() > 0) {
+            // Record the very first play as well. Failed starts may retry next frame.
+            loopedSoundMap.computeIfAbsent(source, ignored -> new HashMap<>())
+                    .put(sound, new Loop(time + sound.getLoopTime(), backend, id));
+        }
+    }
+
+    public void stopSource(SolObject source) {
+        var loops = loopedSoundMap.remove(source);
+        if (loops != null) {
+            loops.values().forEach(Loop::stop);
+        }
+    }
+
+    public void endSession() {
+        loopedSoundMap.values().forEach(loops -> loops.values().forEach(Loop::stop));
+        loopedSoundMap.clear();
+        soundMap.clear();
+        myLoopAwait = 0;
     }
 
     /**
@@ -300,7 +333,11 @@ public class OggSoundManager implements UpdateAwareSystem {
      * @param game Game currently in progress.
      */
     private void cleanLooped(SolGame game) {
-        loopedSoundMap.keySet().removeIf(o -> o.shouldBeRemoved(game));
+        // Expire by game time without calling into an already destroyed physics body.
+        loopedSoundMap.values().removeIf(loops -> {
+            loops.values().removeIf(loop -> loop.until <= game.getTime());
+            return loops.isEmpty();
+        });
     }
 
     /**
@@ -310,5 +347,7 @@ public class OggSoundManager implements UpdateAwareSystem {
         for (OggSound sound : soundMap.values()) {
             sound.doDispose();
         }
+        loopedSoundMap.clear();
+        soundMap.clear();
     }
 }

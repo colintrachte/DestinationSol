@@ -15,10 +15,6 @@
  */
 package org.destinationsol.game.sound;
 
-import org.destinationsol.assets.sound.OggSound;
-import org.destinationsol.assets.sound.PlayableSound;
-import org.destinationsol.common.SolRandom;
-
 import java.util.List;
 
 /**
@@ -27,28 +23,12 @@ import java.util.List;
  * This is an alternative to sounds being randomly fetched from a specified folder -
  * a workflow that isn't viable with gestalt.
  */
-public class OggSoundSet implements PlayableSound {
-    private final OggSoundManager oggSoundManager;
-    private final List<String> urnList;
-    private final float basePitch;
-
+public class OggSoundSet extends org.destinationsol.assets.sound.OggSoundSet {
     public OggSoundSet(OggSoundManager oggSoundManager, List<String> urnList, float basePitch) {
-        this.oggSoundManager = oggSoundManager;
-        this.urnList = urnList;
-        this.basePitch = basePitch;
+        super(oggSoundManager, urnList, basePitch);
     }
 
     public OggSoundSet(OggSoundManager oggSoundManager, List<String> urnList) {
         this(oggSoundManager, urnList, 1.0f);
-    }
-
-    @Override
-    public OggSound getOggSound() {
-        return oggSoundManager.getSound(SolRandom.randomElement(urnList));
-    }
-
-    @Override
-    public float getBasePitch() {
-        return basePitch;
     }
 }
