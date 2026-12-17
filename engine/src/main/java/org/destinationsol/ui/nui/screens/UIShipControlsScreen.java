@@ -144,12 +144,21 @@ public class UIShipControlsScreen extends NUIScreenLayer implements ShipUiContro
     @Override
     public void update(SolApplication solApplication, boolean enabled) {
         controlsEnabled = enabled;
+        if (!enabled) {
+            blur();
+        }
+    }
+
+    @Override
+    public void blur() {
+        downKeyHeld = false;
+        controlsEnabled = false;
     }
 
     @Override
     public boolean onKeyEvent(NUIKeyEvent event) {
         if (event.getKey() == downKey) {
-            downKeyHeld = (event.getState() == ButtonState.DOWN);
+            downKeyHeld = controlsEnabled && event.getState() == ButtonState.DOWN;
             return true;
         }
 
@@ -206,17 +215,17 @@ public class UIShipControlsScreen extends NUIScreenLayer implements ShipUiContro
 
     @Override
     public boolean isLeft() {
-        return leftButton.getMode().equals(UIButton.DOWN_MODE);
+        return controlsEnabled && leftButton.getMode().equals(UIButton.DOWN_MODE);
     }
 
     @Override
     public boolean isRight() {
-        return rightButton.getMode().equals(UIButton.DOWN_MODE);
+        return controlsEnabled && rightButton.getMode().equals(UIButton.DOWN_MODE);
     }
 
     @Override
     public boolean isUp() {
-        return forwardButton.getMode().equals(UIButton.DOWN_MODE);
+        return controlsEnabled && forwardButton.getMode().equals(UIButton.DOWN_MODE);
     }
 
     @Override
@@ -226,17 +235,17 @@ public class UIShipControlsScreen extends NUIScreenLayer implements ShipUiContro
 
     @Override
     public boolean isShoot() {
-        return gun1Button.getMode().equals(UIButton.DOWN_MODE);
+        return controlsEnabled && gun1Button.getMode().equals(UIButton.DOWN_MODE);
     }
 
     @Override
     public boolean isShoot2() {
-        return gun2Button.getMode().equals(UIButton.DOWN_MODE);
+        return controlsEnabled && gun2Button.getMode().equals(UIButton.DOWN_MODE);
     }
 
     @Override
     public boolean isAbility() {
-        return abilityButton.getMode().equals(UIButton.DOWN_MODE);
+        return controlsEnabled && abilityButton.getMode().equals(UIButton.DOWN_MODE);
     }
 
     @Override

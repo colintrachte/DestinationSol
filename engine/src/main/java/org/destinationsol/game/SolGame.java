@@ -345,6 +345,7 @@ public class SolGame {
             tutorialManager.ifPresent(TutorialManager::onGameEnd);
         }
 
+        gameScreens.oldMainGameScreen.endSession();
         soundManager.endSession();
         context.get(EntitySystemManager.class).getEntityManager().allEntities().forEach(EntityRef::delete);
 

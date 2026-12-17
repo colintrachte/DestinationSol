@@ -63,7 +63,8 @@ public class ShipMixedControl implements ShipUiControl {
     @Override
     public void update(SolApplication solApplication, boolean enabled) {
         GameOptions gameOptions = solApplication.getOptions();
-        blur();
+        turnLeft = false;
+        turnRight = false;
         SolGame game = solApplication.getGame();
         if (!enabled || problemWithProjections(game.getCam())) {
             return;
@@ -149,6 +150,11 @@ public class ShipMixedControl implements ShipUiControl {
 
     @Override
     public void blur() {
+        upCtrl.blur();
+        myDownCtrl.blur();
+        shootCtrl.blur();
+        shoot2Ctrl.blur();
+        abilityCtrl.blur();
         turnLeft = false;
         turnRight = false;
     }

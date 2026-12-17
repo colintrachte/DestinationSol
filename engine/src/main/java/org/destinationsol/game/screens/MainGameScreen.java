@@ -19,6 +19,7 @@ import com.badlogic.gdx.math.Rectangle;
 import org.destinationsol.GameOptions;
 import org.destinationsol.SolApplication;
 import org.destinationsol.game.DebugOptions;
+import org.destinationsol.game.SolCam;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.context.Context;
 import org.destinationsol.ui.SolInputManager;
@@ -116,6 +117,9 @@ public class MainGameScreen extends SolUiBaseScreen {
                 (topScreen instanceof org.destinationsol.ui.nui.screens.MainGameScreen ||
                         topScreen instanceof UIShipControlsScreen ||
                         topScreen instanceof TutorialScreen);
+        if (!controlsEnabled) {
+            releaseFlightControls();
+        }
         shipControl.update(solApplication, controlsEnabled);
 
         if (solApplication.getNuiManager().hasScreenOfType(ConsoleScreen.class)) {
@@ -159,10 +163,22 @@ public class MainGameScreen extends SolUiBaseScreen {
 
     @Override
     public void blurCustom(SolApplication solApplication) {
-        shipControl.blur();
+        releaseFlightControls();
 
         for (SolUiScreen screen : gameOverlayScreens) {
             screen.blurCustom(solApplication);
+        }
+    }
+
+    public void releaseFlightControls() {
+        SolCam.DIRECT_CAM_CONTROL = false;
+        shipControl.blur();
+    }
+
+    public void endSession() {
+        releaseFlightControls();
+        if (shipControl instanceof ShipControllerControl controller) {
+            controller.close();
         }
     }
 
@@ -253,4 +269,3 @@ public class MainGameScreen extends SolUiBaseScreen {
         return warnDrawers.contains(drawer);
     }
 }
-

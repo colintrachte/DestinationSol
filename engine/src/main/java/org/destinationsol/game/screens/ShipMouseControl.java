@@ -51,6 +51,9 @@ public class ShipMouseControl implements ShipUiControl {
             SolInputManager im = solApplication.getInputManager();
             boolean clicked = im.getPtrs()[0].pressed;
             boolean onMap = solApplication.getNuiManager().hasScreen(game.getScreens().mapScreen);
+            if (!enabled && !onMap) {
+                return;
+            }
             BeaconHandler.Action a = game.getBeaconHandler().processMouse(game, myMouseWorldPos, clicked, onMap);
             if (a == BeaconHandler.Action.ATTACK) {
                 myCursor = myAttackCursor;

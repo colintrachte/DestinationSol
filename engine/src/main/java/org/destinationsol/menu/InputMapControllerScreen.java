@@ -39,6 +39,7 @@ public class InputMapControllerScreen extends InputMapOperations {
     private int selectedIndex;
     private int controllerItems;
     private InputProcessor inputProcessor;
+    private ControllerListener capture;
 
     private InputConfigItem InitItem(int axis, int button, String displayName) {
         String inputName;
@@ -203,8 +204,7 @@ public class InputMapControllerScreen extends InputMapOperations {
     @Override
     public void onAdd(SolApplication solApplication) {
         InitialiseList(solApplication.getOptions());
-        Controllers.clearListeners();
-        isEnterNewKey = false;
+        setEnterNewKey(false);
         selectedIndex = 0;
     }
 
@@ -233,12 +233,16 @@ public class InputMapControllerScreen extends InputMapOperations {
 
     @Override
     public void setEnterNewKey(boolean newKey) {
+        if (newKey == isEnterNewKey) {
+            return;
+        }
         isEnterNewKey = newKey;
 
         // Cancel the key input
         if (!isEnterNewKey) {
             Gdx.input.setInputProcessor(inputProcessor);
-            Controllers.clearListeners();
+            Controllers.removeListener(capture);
+            capture = null;
         } else {
             // Capture the new key input
             // Keyboard items
@@ -259,17 +263,14 @@ public class InputMapControllerScreen extends InputMapOperations {
                         itemsList.set(selectedIndex, item);
                     }
 
-                    Gdx.input.setInputProcessor(inputProcessor);
-                    Controllers.clearListeners();
-
-                    isEnterNewKey = false;
+                    setEnterNewKey(false);
                     return true; // return true to indicate the event was handled
                 }
             });
 
             // Controller items
             // setup the listener that prints events to the console
-            Controllers.addListener(new ControllerListener() {
+            capture = new ControllerListener() {
                 public int indexOf(Controller controller) {
                     return Controllers.getControllers().indexOf(controller, true);
                 }
@@ -301,10 +302,7 @@ public class InputMapControllerScreen extends InputMapOperations {
                         itemsList.set(selectedIndex, item);
                     }
 
-                    Gdx.input.setInputProcessor(inputProcessor);
-                    Controllers.clearListeners();
-
-                    isEnterNewKey = false;
+                    setEnterNewKey(false);
                     return true; // return true to indicate the event was handled
                 }
 
@@ -321,15 +319,13 @@ public class InputMapControllerScreen extends InputMapOperations {
                             itemsList.set(selectedIndex, item);
                         }
 
-                        Gdx.input.setInputProcessor(inputProcessor);
-                        Controllers.clearListeners();
-
-                        isEnterNewKey = false;
+                        setEnterNewKey(false);
 
                     }
                     return true;
                 }
-            });
+            };
+            Controllers.addListener(capture);
         }
     }
 

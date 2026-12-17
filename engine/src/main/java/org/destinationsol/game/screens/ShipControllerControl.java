@@ -51,6 +51,8 @@ import org.slf4j.LoggerFactory;
 public class ShipControllerControl implements ShipUiControl {
     private static Logger logger = LoggerFactory.getLogger(ShipControllerControl.class);
 
+    private final ControllerListener listener;
+    private boolean enabled;
     private boolean controllerShoot;
     private boolean controllerShoot2;
     private boolean controllerAbility;
@@ -62,8 +64,6 @@ public class ShipControllerControl implements ShipUiControl {
     ShipControllerControl(SolApplication solApplication) {
         final GameOptions gameOptions = solApplication.getOptions();
 
-        Controllers.clearListeners();
-
         // print the currently connected controllers to the console
         logger.debug("Controllers Size: {}", Controllers.getControllers().size);
         int i = 0;
@@ -72,55 +72,53 @@ public class ShipControllerControl implements ShipUiControl {
         }
 
         // setup the listener that prints events to the console
-        Controllers.addListener(new ControllerListener() {
+        listener = new ControllerListener() {
             @Override
             public void connected(Controller controller) {
             }
 
             @Override
             public void disconnected(Controller controller) {
+                blur();
             }
 
             @Override
             public boolean buttonDown(Controller controller, int buttonIndex) {
-                if (buttonIndex == gameOptions.getControllerButtonShoot()) {
-                    controllerShoot = true;
-                } else if (buttonIndex == gameOptions.getControllerButtonShoot2()) {
-                    controllerShoot2 = true;
-                } else if (buttonIndex == gameOptions.getControllerButtonAbility()) {
-                    controllerAbility = true;
-                } else if (buttonIndex == gameOptions.getControllerButtonLeft()) {
-                    controllerLeft = true;
-                } else if (buttonIndex == gameOptions.getControllerButtonRight()) {
-                    controllerRight = true;
-                } else if (buttonIndex == gameOptions.getControllerButtonUp()) {
-                    controllerUp = true;
-                }
-
-                return true;
+                return button(buttonIndex, true);
             }
 
             @Override
             public boolean buttonUp(Controller controller, int buttonIndex) {
-                if (buttonIndex == gameOptions.getControllerButtonShoot()) {
-                    controllerShoot = false;
-                } else if (buttonIndex == gameOptions.getControllerButtonShoot2()) {
-                    controllerShoot2 = false;
-                } else if (buttonIndex == gameOptions.getControllerButtonAbility()) {
-                    controllerAbility = false;
-                } else if (buttonIndex == gameOptions.getControllerButtonLeft()) {
-                    controllerLeft = false;
-                } else if (buttonIndex == gameOptions.getControllerButtonRight()) {
-                    controllerRight = false;
-                } else if (buttonIndex == gameOptions.getControllerButtonUp()) {
-                    controllerUp = false;
-                }
+                return button(buttonIndex, false);
+            }
 
+            private boolean button(int buttonIndex, boolean pressed) {
+                if (!enabled) {
+                    return false;
+                }
+                if (buttonIndex == gameOptions.getControllerButtonShoot()) {
+                    controllerShoot = pressed;
+                } else if (buttonIndex == gameOptions.getControllerButtonShoot2()) {
+                    controllerShoot2 = pressed;
+                } else if (buttonIndex == gameOptions.getControllerButtonAbility()) {
+                    controllerAbility = pressed;
+                } else if (buttonIndex == gameOptions.getControllerButtonLeft()) {
+                    controllerLeft = pressed;
+                } else if (buttonIndex == gameOptions.getControllerButtonRight()) {
+                    controllerRight = pressed;
+                } else if (buttonIndex == gameOptions.getControllerButtonUp()) {
+                    controllerUp = pressed;
+                } else {
+                    return false;
+                }
                 return true;
             }
 
             @Override
             public boolean axisMoved(Controller controller, int axisIndex, float value) {
+                if (!enabled) {
+                    return false;
+                }
                 if (axisIndex == gameOptions.getControllerAxisShoot()) {
                     controllerShoot = (value > 0.5f);
                 } else if (axisIndex == gameOptions.getControllerAxisShoot2()) {
@@ -151,12 +149,38 @@ public class ShipControllerControl implements ShipUiControl {
                         controllerUp = false;
                         controllerDown = false;
                     }
+                } else {
+                    return false;
                 }
-
                 return true;
             }
-        });
+        };
+        Controllers.addListener(listener);
+    }
 
+    @Override
+    public void update(SolApplication application, boolean enabled) {
+        this.enabled = enabled;
+        if (!enabled) {
+            blur();
+        }
+    }
+
+    @Override
+    public void blur() {
+        enabled = false;
+        controllerShoot = false;
+        controllerShoot2 = false;
+        controllerAbility = false;
+        controllerLeft = false;
+        controllerRight = false;
+        controllerUp = false;
+        controllerDown = false;
+    }
+
+    public void close() {
+        blur();
+        Controllers.removeListener(listener);
     }
 
     @Override

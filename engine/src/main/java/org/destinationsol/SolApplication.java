@@ -230,6 +230,9 @@ public class SolApplication implements ApplicationListener {
 
     @Override
     public void pause() {
+        if (solGame != null) {
+            solGame.getScreens().oldMainGameScreen.releaseFlightControls();
+        }
     }
 
     @Override
