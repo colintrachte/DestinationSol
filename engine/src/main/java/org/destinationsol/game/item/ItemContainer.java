@@ -50,6 +50,22 @@ public class ItemContainer implements Iterable<List<SolItem>> {
         return false;
     }
 
+    // The hull supplies one engine on creation. Additional copies belong to cargo.
+    public List<SolItem> transferableItems(Engine.Config defaultEngine) {
+        List<SolItem> result = new ArrayList<>();
+        boolean skipOne = defaultEngine != null;
+        for (List<SolItem> group : groups) {
+            for (SolItem item : group) {
+                if (skipOne && item.isSame(defaultEngine.exampleEngine)) {
+                    skipOne = false;
+                    continue;
+                }
+                result.add(item);
+            }
+        }
+        return result;
+    }
+
     public int count(SolItem example) {
         for (List<SolItem> group : groups) {
             SolItem item = group.get(0);

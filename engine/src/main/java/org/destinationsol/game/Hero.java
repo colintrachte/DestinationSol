@@ -22,13 +22,16 @@ import org.destinationsol.common.SolException;
 import org.destinationsol.game.faction.Faction;
 import org.destinationsol.game.input.Pilot;
 import org.destinationsol.game.item.Armor;
+import org.destinationsol.game.item.Engine;
 import org.destinationsol.game.item.ItemContainer;
 import org.destinationsol.game.item.Shield;
 import org.destinationsol.game.item.SolItem;
 import org.destinationsol.game.ship.FarShip;
 import org.destinationsol.game.ship.ShipAbility;
+import org.destinationsol.game.ship.ShipRepairer;
 import org.destinationsol.game.ship.SolShip;
 import org.destinationsol.game.ship.hulls.Hull;
+import org.destinationsol.game.ship.hulls.HullConfig;
 import org.destinationsol.ui.Waypoint;
 
 import java.util.ArrayList;
@@ -39,12 +42,12 @@ import java.util.ArrayList;
 public class Hero {
     private SolShip shipHero;
     private StarPort.Transcendent transcendentHero;
-    private ItemContainer mercs;
+    private final ItemContainer mercs = new ItemContainer();
     private FarShip transcendentHeroShip;
     private boolean isTranscendent;
     private boolean isDead;
     private boolean isInvincible;
-    private ArrayList<Waypoint> waypoints;
+    private final ArrayList<Waypoint> waypoints = new ArrayList<>();
 
     public Hero(SolShip shipHero, SolGame solGame) {
         if (shipHero == null) {
@@ -63,11 +66,9 @@ public class Hero {
     }
 
     public void setSolShip(SolShip hero, SolGame solGame) {
-        waypoints = new ArrayList<>();
         isDead = false;
-        if (hero != shipHero && !isTranscendent) {
-            mercs = new ItemContainer();
-        }
+        transcendentHero = null;
+        transcendentHeroShip = null;
         this.shipHero = hero;
         isTranscendent = false;
         if (shipHero.getTradeContainer() != null) {
@@ -79,6 +80,45 @@ public class Hero {
             solGame.getSolApplication().getMusicManager().registerModuleMusic(hero.getHull().getHullConfig().getInternalName().split(":")[0], options);
         }
         solGame.getSolApplication().getMusicManager().playMusic(OggMusicManager.GAME_MUSIC_SET, options);
+    }
+
+    public void changeHull(SolGame game, HullConfig config, boolean keepMomentum) {
+        SolShip old = getShip();
+        Hull hull = old.getHull();
+        var cargo = old.getItemContainer();
+
+        // Reuse the equipped engine if it matches the new hull type; otherwise unequip it
+        // to prevent it remaining flagged as equipped in the item container.
+        Engine current = hull.getEngine();
+        Engine engine = current;
+        if (current == null || current.isBig() != (config.getType() == HullConfig.Type.BIG)) {
+            Engine.Config fallback = config.getEngineConfig();
+            engine = null;
+            if (fallback != null) {
+                for (var group : cargo) {
+                    if (fallback.exampleEngine.isSame(group.getFirst())) {
+                        engine = (Engine) group.getFirst();
+                        break;
+                    }
+                }
+                if (engine == null) {
+                    engine = fallback.exampleEngine.copy();
+                }
+            }
+        }
+        SolShip replacement = game.getShipBuilder().build(game, old.getPosition(),
+                keepMomentum ? old.getVelocity() : new Vector2(), old.getAngle(), keepMomentum ? old.getRotationSpeed() : 0,
+                old.getPilot(), cargo, config, config.getMaxLife(), hull.getGun(false), hull.getGun(true), null,
+                engine, new ShipRepairer(), old.getMoney(), null, old.getShield(), old.getArmor());
+        if (current != null && current != engine) {
+            current.setEquipped(0);
+        }
+        if (engine != null && !cargo.contains(engine)) {
+            cargo.add(engine);
+        }
+        game.getObjectManager().removeObjDelayed(old);
+        game.getObjectManager().addObjDelayed(replacement);
+        setSolShip(replacement, game);
     }
 
     public boolean isTranscendent() {

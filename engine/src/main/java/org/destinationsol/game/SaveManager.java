@@ -188,13 +188,8 @@ public class SaveManager {
                 String hullName = hullConfigManager.getName(merc.getHull().config);
                 float money = merc.getMoney();
 
-                ArrayList<SolItem> itemsList = new ArrayList<>();
-                for (List<SolItem> itemGroup : merc.getItemContainer()) {
-                    for (SolItem itemInGroup : itemGroup) {
-                        itemsList.add(0, itemInGroup);
-                    }
-                }
-                String items = itemsToString(itemsList);
+                var cargo = merc.getItemContainer().transferableItems(merc.getHull().config.getEngineConfig());
+                String items = itemsToString(cargo.reversed());
 
                 JsonObject json = new JsonObject();
                 json.addProperty("hull", hullName);

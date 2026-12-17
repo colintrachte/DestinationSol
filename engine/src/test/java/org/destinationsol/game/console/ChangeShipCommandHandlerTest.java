@@ -19,6 +19,7 @@ import org.destinationsol.game.Hero;
 import org.destinationsol.game.SolGame;
 import org.destinationsol.game.console.commands.ChangeShipCommandHandler;
 import org.destinationsol.game.console.exceptions.CommandExecutionException;
+import org.destinationsol.game.ship.hulls.HullConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,9 +27,10 @@ import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -50,17 +52,16 @@ public class ChangeShipCommandHandlerTest {
 
     @Test
     public void shouldNotChangeShipWhenNonExistingShipPassed() {
-        boolean threwException = false;
-        try {
-            commandHandler.changeShip(game, null);
-        } catch (CommandExecutionException e) {
-            threwException = true;
-        }
+        assertThrows(CommandExecutionException.class, () -> commandHandler.changeShip(game, null));
+        verifyNoInteractions(game);
+    }
 
-        if (!threwException) {
-            fail();
-        }
-
-        verify(hero, never()).setSolShip(any(), eq(game));
+    @Test
+    void transitCannotReplaceTheTravellingShip(@Mock HullConfig hull) {
+        when(game.getHero()).thenReturn(hero);
+        when(hero.isAlive()).thenReturn(true);
+        when(hero.isTranscendent()).thenReturn(true);
+        assertThrows(CommandExecutionException.class, () -> commandHandler.changeShip(game, hull));
+        verify(hero, never()).changeHull(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 }

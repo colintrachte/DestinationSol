@@ -232,16 +232,18 @@ public class ShipBuilder {
         }
         if (gun1 != null) {
             GunMount gunMount0 = hull.getGunMount(false);
-            if (gunMount0.isFixed() == gun1.config.fixed) {
+            if (gunMount0 != null && gunMount0.isFixed() == gun1.config.fixed) {
                 gunMount0.setGun(game, ship, gun1, hullConfig.getGunSlot(0).isUnderneathHull(), 1);
+            } else {
+                gun1.setEquipped(0);
             }
         }
         if (gun2 != null) {
             GunMount gunMount1 = hull.getGunMount(true);
-            if (gunMount1 != null) {
-                if (gunMount1.isFixed() == gun2.config.fixed) {
-                    gunMount1.setGun(game, ship, gun2, hullConfig.getGunSlot(1).isUnderneathHull(), 2);
-                }
+            if (gunMount1 != null && gunMount1.isFixed() == gun2.config.fixed) {
+                gunMount1.setGun(game, ship, gun2, hullConfig.getGunSlot(1).isUnderneathHull(), 2);
+            } else {
+                gun2.setEquipped(0);
             }
         }
         return ship;

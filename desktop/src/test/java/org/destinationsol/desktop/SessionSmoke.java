@@ -29,6 +29,8 @@ public final class SessionSmoke extends ApplicationAdapter {
     private SolApplication app;
     private Mode mode;
     private int cycle;
+    private String savedHull;
+    private int engines;
     private int frames;
     private int moduleCount;
     private List<String> starters;
@@ -102,6 +104,22 @@ public final class SessionSmoke extends ApplicationAdapter {
         if (mode == Mode.NEW && frames == 22) {
             app.getNuiManager().removeScreen(game.getScreens().mapScreen);
         }
+        if (mode == Mode.NEW && frames == 24) {
+            var hero = game.getHero();
+            var roster = hero.getMercs();
+            var waypoints = hero.getWaypoints();
+            var cargo = hero.getItemContainer();
+            var next = starters.get((cycle / 2 + 1) % starters.size());
+            var hull = ShipConfig.load(game.getHullConfigManager(), next, game.getItemMan()).getHull();
+            hero.changeHull(game, hull, cycle % 2 == 0);
+            require(roster == hero.getMercs() && waypoints == hero.getWaypoints(), "lost companions or navigation");
+            require(cargo == hero.getItemContainer() && cargo.contains(hero.getHull().getEngine()), "unowned engine");
+            savedHull = hull.getInternalName();
+            var spare = hull.getEngineConfig().exampleEngine.copy();
+            cargo.add(spare);
+            engines = cargo.count(spare);
+            require(engines >= 2, "missing spare engine");
+        }
         if (frames < 30) {
             return;
         }
@@ -127,6 +145,11 @@ public final class SessionSmoke extends ApplicationAdapter {
             }
             case CONTINUE -> {
                 require(game.getHero().getMoney() == credits, "credits changed");
+                var hull = game.getHero().getHull();
+                require(savedHull.equals(hull.getHullConfig().getInternalName()), "hull changed");
+                var cargo = game.getHero().getItemContainer();
+                require(cargo.contains(hull.getEngine()), "unowned reloaded engine");
+                require(engines == cargo.count(hull.getHullConfig().getEngineConfig().exampleEngine), "engine count changed");
                 game.getHero().setMoney(222.25f);
                 app.finishGame();
                 Path latest = shipFile();

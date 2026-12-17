@@ -15,18 +15,12 @@
  */
 package org.destinationsol.game.screens;
 
-import com.badlogic.gdx.math.Vector2;
 import org.destinationsol.SolApplication;
 import org.destinationsol.game.Hero;
 import org.destinationsol.game.SolGame;
-import org.destinationsol.game.item.Engine;
-import org.destinationsol.game.item.Gun;
 import org.destinationsol.game.item.ItemContainer;
 import org.destinationsol.game.item.ShipItem;
 import org.destinationsol.game.item.SolItem;
-import org.destinationsol.game.ship.ShipRepairer;
-import org.destinationsol.game.ship.SolShip;
-import org.destinationsol.game.ship.hulls.Hull;
 import org.destinationsol.game.ship.hulls.HullConfig;
 import org.destinationsol.ui.nui.screens.InventoryScreen;
 import org.destinationsol.ui.nui.screens.TalkScreen;
@@ -55,8 +49,9 @@ public class ChangeShipScreen extends InventoryOperationsScreen {
                 return;
             }
 
-            hero.setMoney(hero.getMoney() - priceFor(selectedItem));
-            changeShip(game, hero, selectedItem);
+            float price = priceFor(selectedItem);
+            hero.changeHull(game, selectedItem.getConfig(), false);
+            hero.setMoney(hero.getMoney() - price);
         });
         actionButtons[0] = changeButton;
     }
@@ -122,32 +117,5 @@ public class ChangeShipScreen extends InventoryOperationsScreen {
         } else {
             throw new IllegalArgumentException("ChangeShipScreen:isSameShip received " + shipToBuy.getClass() + " argument instead of ShipItem!");
         }
-    }
-
-    private void changeShip(SolGame game, Hero hero, ShipItem selected) {
-        HullConfig newConfig = selected.getConfig();
-        Hull hull = hero.getHull();
-
-        // Reuse the equipped engine if it matches the new hull type; otherwise unequip it
-        // to prevent it remaining flagged as equipped in the item container.
-        Engine currentEngine = hull.getEngine();
-        Engine ei;
-        if (currentEngine != null && currentEngine.isBig() == (newConfig.getType() == HullConfig.Type.BIG)) {
-            ei = currentEngine;
-        } else {
-            if (currentEngine != null) {
-                currentEngine.setEquipped(0);
-            }
-            Engine.Config ec = newConfig.getEngineConfig();
-            ei = ec == null ? null : ec.exampleEngine.copy();
-        }
-
-        Gun g2 = hull.getGun(true);
-        SolShip newHero = game.getShipBuilder().build(game, hero.getPosition(), new Vector2(), hero.getAngle(), 0, hero.getPilot(),
-                hero.getItemContainer(), newConfig, newConfig.getMaxLife(), hull.getGun(false), g2, null,
-                ei, new ShipRepairer(), hero.getMoney(), null, hero.getShield(), hero.getArmor());
-        game.getObjectManager().removeObjDelayed(hero.getShip());
-        game.getObjectManager().addObjDelayed(newHero);
-        game.getHero().setSolShip(newHero, game);
     }
 }
