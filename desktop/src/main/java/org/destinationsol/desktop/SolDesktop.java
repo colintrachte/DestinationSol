@@ -131,9 +131,12 @@ public final class SolDesktop {
         }
         // Everything is set up correctly, launch the application
         SolApplication application = new SolApplication(100, new DesktopServices());
-        SolApplication.addResizeSubscriber(new SolDesktop.FullScreenWindowPositionAdjustment(!options.fullscreen));
+        var adjustment = new FullScreenWindowPositionAdjustment(!options.fullscreen);
+        SolApplication.addResizeSubscriber(adjustment);
         // Everything is set up correctly, launch the application
         new Lwjgl3Application(application, applicationConfig);
+        // The blocking launch owns this subscriber. The engine keeps weak references.
+        java.lang.ref.Reference.reachabilityFence(adjustment);
     }
 
     /**
@@ -241,7 +244,7 @@ public final class SolDesktop {
         }
     }
 
-    private static class DesktopServices extends ServiceRegistry {
+    static class DesktopServices extends ServiceRegistry {
         public DesktopServices() {
             this.with(FacadeModuleConfig.class).lifetime(Lifetime.Singleton).use(DesktopModuleConfig::new);
             this.with(ModulePathScanner.class).lifetime(Lifetime.Singleton);
@@ -273,7 +276,7 @@ public final class SolDesktop {
     /**
      * Provides the implementation of SolFileReader used by this class.
      */
-    private static class MyReader implements SolFileReader {
+    static class MyReader implements SolFileReader {
         @Override
         public String create(String fileName, List<String> lines) {
             Path file = dataPath(fileName);

@@ -45,23 +45,39 @@ dependencies {
     implementation "org.terasology.crashreporter:cr-destsol:4.0.0"
 }
 
-tasks.register('run', JavaExec) {
-    dependsOn classes
+def configureGame = { JavaExec task ->
     // Runtime discovery reads module class directories directly. A normal run
     // needs current classes, without building distribution archives or running checks.
     rootProject.destinationSolModules().each { module ->
-        dependsOn "${module.path}:classes"
+        task.dependsOn "${module.path}:classes"
     }
-    jvmArgs "-splash:${file('src/main/resources/mainMenuLogo.png')}",
-            "-Dlog4j.configurationFile=log4j2-debug.xml", "--enable-native-access=ALL-UNNAMED"
+    task.workingDir = rootProject.projectDir
+    task.jvmArgs "-Dlog4j.configurationFile=log4j2-debug.xml", "--enable-native-access=ALL-UNNAMED"
     if (System.properties["os.name"].toLowerCase().contains("mac")) {
-        jvmArgs "-XstartOnFirstThread"
+        task.jvmArgs "-XstartOnFirstThread"
+    }
+}
+
+tasks.register('run', JavaExec) {
+    dependsOn classes
+    configureGame(delegate)
+    jvmArgs "-splash:${file('src/main/resources/mainMenuLogo.png')}"
+    if (System.properties["os.name"].toLowerCase().contains("mac")) {
         args "-noSplash"
     }
     mainClass = project.mainClassName
     classpath = sourceSets.main.runtimeClasspath
     standardInput = System.in
-    workingDir = rootProject.projectDir
+}
+
+tasks.register('sessionSmoke', JavaExec) {
+    description = 'Run isolated hidden desktop sessions. Requires a graphics context.'
+    group = 'verification'
+    dependsOn testClasses
+    configureGame(delegate)
+    mainClass = 'org.destinationsol.desktop.SessionSmoke'
+    classpath = sourceSets.test.runtimeClasspath
+    args layout.buildDirectory.dir('smoke').get().asFile.absolutePath, providers.gradleProperty('cycles').getOrElse('10')
 }
 
 jar {

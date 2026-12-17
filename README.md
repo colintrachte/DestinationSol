@@ -117,6 +117,10 @@ When running from source, the Gradle run task automatically enables debug-level 
 
 The tracked `devBuild` marker enables development mode. Development saves, settings and timestamped `crash-<date>.log` files live in `desktop/run/`, outside the packaged resources and Gradle cleanup directories. On first launch, if this directory is absent, the desktop launcher copies existing saves and settings from `engine/src/main/resources/` and leaves the originals intact. Keep `debugOptions.ini` in the resources directory. Packaged builds still use local storage.
 
+### Save recovery
+
+Game saves use two rotating slots under `checkpoints/` in the profile directory. Each slot contains the ship, companions, world, entities and a versioned `index.json`. The newest complete slot wins. If a write stops halfway through or a member fails its checksum, the game uses the previous complete slot. Old loose files are read when there is no complete slot and stay in place during migration. Back up the whole profile together. Editing one member invalidates its slot.
+
 ### Modules and verification
 
 The [whole-game upgrade plan](todo.md) tracks current priorities, follow-up checks for each system and the original June issue review. A source launch compiles each discovered module before starting the game.
@@ -129,6 +133,8 @@ Gradle discovers modules under [modules/](modules/) by `module.json` or an expli
 - [Astro Bodies](modules/astro-bodies/) draws decorative rocks. The engine owns the shared procedural geometry.
 - [Gravity](modules/gravity/) handles orbital forces and Box2D integration.
 - [Vector VFX](modules/vfx-vector/) handles lightning and trails.
+
+Use `./gradlew :desktop:sessionSmoke` for ten hidden-window cycles of new game, map, tutorial cancellation and Continue. Add `-Pcycles=2` for a short pass. This optional task needs graphics support and uses independent profiles under `desktop/build/smoke/`. It alternates Core-only games with the installed modules and deliberately delivers a stale autosave callback.
 
 Test failures fail the build. `--continue` runs independent tasks so you can see other failures in the same run. Open each project's `build/reports/tests/test/index.html` for details. The build also runs advisory Checkstyle, PMD and SpotBugs analysis. Their reports live under that project's `build/reports/`.
 
