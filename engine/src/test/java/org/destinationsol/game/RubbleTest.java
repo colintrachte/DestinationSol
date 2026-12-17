@@ -20,6 +20,7 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
 import org.destinationsol.assets.Assets;
 import org.destinationsol.game.drawables.Drawable;
+import org.destinationsol.game.drawables.DrawableManager;
 import org.destinationsol.game.drawables.DrawableLevel;
 import org.destinationsol.game.drawables.RectSprite;
 import org.destinationsol.testingUtilities.BodyUtilities;
@@ -56,6 +57,24 @@ public class RubbleTest implements AssetsHelperInitializer, Box2DInitializer {
         drawables = new ArrayList<>(1);
         drawables.add(new RectSprite(Assets.listTexturesMatching("engine:rubble_.*").get(0), 1, 1, 1, new Vector2(), DrawableLevel.PART_FG_0, 0, 0, Color.WHITE, false));
         return new Rubble(BodyUtilities.createDummyBody(), drawables);
+    }
+
+    @Test
+    void overlappingRemovalRequestsDisposeOneBodyOnlyOnce() throws Exception {
+        SolCam camera = Mockito.mock(SolCam.class);
+        Mockito.when(camera.getPosition()).thenReturn(new Vector2());
+        DrawableManager renderer = Mockito.mock(DrawableManager.class);
+        try (ObjectManager objects = new ObjectManager(null, null, renderer, camera)) {
+            SolObject debris = Mockito.mock(Rubble.class);
+            objects.addObjNow(game, debris);
+            objects.addObjDelayed(debris);
+            objects.removeObjDelayed(debris);
+            objects.removeObjDelayed(debris);
+            objects.update(game, 1f / 60);
+            assertTrue(objects.getObjects().isEmpty());
+            Mockito.verify(debris).onRemove(game);
+            Mockito.verify(renderer).removeObject(debris);
+        }
     }
 
     @Test

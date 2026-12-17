@@ -50,7 +50,7 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
     private final List<FarShip> myFarShips;
     private final List<StarPort.FarStarPort> myFarPorts;
     private final World myWorld;
-    private final Box2DDebugRenderer myDr;
+    private Box2DDebugRenderer myDr;
     private final HashMap<SolObject, Float> myRadii;
 
     private float myFarEndDist;
@@ -72,7 +72,6 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
         myWorld = new World(new Vector2(0, 0), true);
         myWorld.setContactListener(contactListener);
         myWorld.setContactFilter(new SolContactFilter(factionManager));
-        myDr = new Box2DDebugRenderer();
         myRadii = new HashMap<>();
 
         this.drawableManager = drawableManager;
@@ -262,7 +261,11 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
     }
 
     private void removeObjNow(SolGame game, SolObject o) {
-        myObjs.remove(o);
+        // Contact, expiry and the far transition can request removal together.
+        // A native body and its drawables have exactly one owner.
+        if (!myObjs.remove(o)) {
+            return;
+        }
         myRadii.remove(o);
         o.onRemove(game);
         drawableManager.removeObject(o);
@@ -272,6 +275,9 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
         //if (DebugOptions.ASSERTIONS && myObjs.contains(o)) {
         //    throw new AssertionError("This object is already contained in the list of objects to add now!");
        //}
+        if (myRadii.containsKey(o)) {
+            return;
+        }
         myObjs.add(o);
         recalcRadius(o);
         drawableManager.addObject(o);
@@ -312,6 +318,9 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
 
         if (DebugOptions.DRAW_PHYSIC_BORDERS) {
             drawer.end();
+            if (myDr == null) {
+                myDr = new Box2DDebugRenderer();
+            }
             myDr.render(myWorld, solCam.getMtx());
             drawer.begin();
         }
@@ -377,7 +386,9 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
         //if (DebugOptions.ASSERTIONS && myToAdd.contains(p)) {
         //    throw new AssertionError("This object is already contained in the list of objects to add!");
         //}
-        myToAdd.add(p);
+        if (!myRadii.containsKey(p)) {
+            myToAdd.add(p);
+        }
     }
 
     public void removeObjDelayed(SolObject obj) {
@@ -441,6 +452,9 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
     @Override
     public void close() throws Exception {
         logger.debug("Disposing physics world");
+        if (myDr != null) {
+            myDr.dispose();
+        }
         myWorld.dispose();
     }
 }

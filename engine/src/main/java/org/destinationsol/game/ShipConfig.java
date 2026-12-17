@@ -24,6 +24,7 @@ import org.destinationsol.game.item.ItemManager;
 import org.destinationsol.game.ship.hulls.HullConfig;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.slf4j.LoggerFactory;
 import org.terasology.gestalt.assets.ResourceUrn;
 
 import java.util.ArrayList;
@@ -110,11 +111,17 @@ public class ShipConfig {
     // the same names after the selected environment has been loaded.
     public static Map<String, JSONObject> playerSpawns(Predicate<ResourceUrn> include) {
         Map<String, JSONObject> spawns = new LinkedHashMap<>();
-        for (ResourceUrn urn : Assets.getAssetHelper().listAssets(Json.class, "playerSpawnConfig")) {
+        // Gestalt applies overrides before discovery. Break ties between independent
+        // modules by URN so the menu and game agree across classpath and JAR scans.
+        var sources = Assets.getAssetHelper().listAssets(Json.class, "playerSpawnConfig").stream()
+                .sorted(java.util.Comparator.comparing(ResourceUrn::toString)).toList();
+        for (ResourceUrn urn : sources) {
             if (include.test(urn)) {
                 JSONObject config = Validator.getValidatedJSON(urn.toString(), "engine:schemaPlayerSpawnConfig");
-                for (String name : config.keySet()) {
-                    spawns.putIfAbsent(name, config.getJSONObject(name));
+                for (String name : config.keySet().stream().sorted().toList()) {
+                    if (spawns.putIfAbsent(name, config.getJSONObject(name)) != null) {
+                        LoggerFactory.getLogger(ShipConfig.class).warn("Ignoring duplicate player ship '{}' in {}", name, urn);
+                    }
                 }
             }
         }

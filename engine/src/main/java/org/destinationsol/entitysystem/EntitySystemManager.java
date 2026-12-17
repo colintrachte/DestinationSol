@@ -42,10 +42,10 @@ import java.util.List;
 public class EntitySystemManager {
     private static final Logger logger = LoggerFactory.getLogger(EntitySystemManager.class);
 
-    private static EntityManager entityManager;
+    private final EntityManager entityManager;
     private final EventSystem eventSystem = new EventSystemImpl();
     private final BeanContext context;
-    private static final EventReceiverMethodSupport eventReceiverMethodSupport = new EventReceiverMethodSupport();
+    private final EventReceiverMethodSupport eventReceiverMethodSupport = new EventReceiverMethodSupport();
 
     @Inject
     public EntitySystemManager(ModuleManager moduleManager, ComponentManager componentManager, BeanContext context) {

@@ -203,7 +203,11 @@ public class SolGame {
         onPausedUpdateSystems = new TreeMap<Integer, List<UpdateAwareSystem>>();
         onPausedUpdateSystems.put(0, defaultPausedSystems);
 
-        for (Class<?> type : moduleManager.getEnvironment().getSubtypesOf(UpdateAwareSystem.class)) {
+        // Equal priority systems run in a predictable order across packaged and source modules.
+        List<Class<? extends UpdateAwareSystem>> extensions = new ArrayList<>();
+        moduleManager.getEnvironment().getSubtypesOf(UpdateAwareSystem.class).forEach(extensions::add);
+        extensions.sort(java.util.Comparator.comparing(Class::getName));
+        for (Class<?> type : extensions) {
             try {
                 RegisterUpdateSystem registration = type.getDeclaredAnnotation(RegisterUpdateSystem.class);
                 if (registration == null) {

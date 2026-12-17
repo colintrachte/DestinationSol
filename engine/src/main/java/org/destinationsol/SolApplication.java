@@ -425,6 +425,7 @@ public class SolApplication implements ApplicationListener {
         // content that was deliberately absent from the session we just left.
         ModuleManager modules = appContext.getBean(ModuleManager.class);
         var session = modules.getEnvironment();
+        SpriteManager.clearCache();
         modules.restoreMenuEnvironment();
         appContext.getBean(AssetHelper.class).switchEnvironment(modules.getEnvironment());
         if (session != modules.getEnvironment()) {
