@@ -28,7 +28,8 @@ import org.terasology.gestalt.entitysystem.entity.EntityManager;
 import org.terasology.gestalt.entitysystem.entity.EntityRef;
 
 import javax.inject.Inject;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -39,13 +40,11 @@ import java.util.Map;
 
 public final class SerialisationManager {
 
-    private File file;
     private EntityManager entityManager;
     private Map<String, Class<? extends Component>> classLookup = new HashMap<>();
 
     @Inject
     public SerialisationManager(EntitySystemManager entitySystemManager, ModuleManager moduleManager) {
-        file = new File(SaveManager.getResourcePath(Const.ENTITY_SAVE_FILE));
         this.entityManager = entitySystemManager.getEntityManager();
         for(Class<? extends Component> componentClass: moduleManager.getEnvironment().getSubtypesOf(Component.class)) {
             classLookup.put(componentClass.getName(), componentClass);
@@ -54,6 +53,10 @@ public final class SerialisationManager {
 
     public void serialise() throws IllegalArgumentException, IllegalAccessException, IOException {
 
+        serialise(Path.of(SaveManager.getResourcePath("")));
+    }
+
+    public void serialise(Path directory) throws IllegalAccessException, IOException {
         EntityData.EntityStore.Builder storeBuilder = EntityData.EntityStore.newBuilder();
         for (EntityRef entity : entityManager.allEntities()) {
             if (entity.getId() == -1) {
@@ -72,6 +75,9 @@ public final class SerialisationManager {
                     }
                     field.setAccessible(true);
 
+                    if (field.get(component) == null) {
+                        continue;
+                    }
                     String value = "";
                     switch (field.getType().toString()) {
                     case "double":
@@ -109,12 +115,16 @@ public final class SerialisationManager {
             storeBuilder.addEntity(entityBuilder);
         }
 
-        SaveFiles.replace(file.toPath(), storeBuilder.build()::writeTo);
+        SaveFiles.replace(directory.resolve(Const.ENTITY_SAVE_FILE), storeBuilder.build()::writeTo);
     }
 
     public void deserialise() throws IOException, ClassNotFoundException, ReflectiveOperationException {
+        Path file = Path.of(SaveManager.getResourcePath(Const.ENTITY_SAVE_FILE));
+        if (!Files.exists(file)) {
+            return;
+        }
         EntityData.EntityStore store;
-        try (FileInputStream input = new FileInputStream(file)) {
+        try (FileInputStream input = new FileInputStream(file.toFile())) {
             store = EntityData.EntityStore.parseFrom(input);
         }
 
@@ -123,6 +133,10 @@ public final class SerialisationManager {
 
             for (EntityData.Component component : entity.getComponentList()) {
                 Class<?> componentClass = classLookup.get(component.getTypeName());
+                if (componentClass == null) {
+                    // A save can include components supplied by an absent optional module.
+                    continue;
+                }
                 Component<?> componentObject = (Component<?>) componentClass.getDeclaredConstructor().newInstance();
 
                 for (EntityData.Field field : component.getFieldList()) {
@@ -158,7 +172,9 @@ public final class SerialisationManager {
                 }
                 componentsToAdd.add(componentObject);
             }
-            entityManager.createEntity(componentsToAdd);
+            if (!componentsToAdd.isEmpty()) {
+                entityManager.createEntity(componentsToAdd);
+            }
         }
     }
 }

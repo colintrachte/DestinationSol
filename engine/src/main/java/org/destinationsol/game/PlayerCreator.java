@@ -148,7 +148,7 @@ class PlayerCreator {
         if (game.isTutorial()) {
             return TUTORIAL_MONEY_AMOUNT;
         }
-        return shipConfig.getMoney();
+        return shipConfig.getCredits();
     }
 
     private Pilot createPilot(SolGame game, Faction faction, boolean isMouseControl) {

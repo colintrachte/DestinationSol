@@ -85,14 +85,14 @@ class MercenarySaveLoader {
         for (Map<String, String> node : mercenaries) {
             HullConfig hullConfig = hullConfigManager.getConfig(node.get(NODE_HULL));
             String items = node.get(NODE_ITEMS);
-            int money = Integer.parseInt(node.get(NODE_MONEY));
+            float money = Float.parseFloat(node.get(NODE_MONEY));
             MercItem mercenaryItem = new MercItem(createShipConfig(hullConfig, items, money, itemManager));
             mercenaryItems.add(mercenaryItem);
         }
         return mercenaryItems;
     }
 
-    private ShipConfig createShipConfig(HullConfig hullConfig, String items, int money, ItemManager itemManager) {
-        return new ShipConfig(hullConfig, items, money, MERCENARY_SHIP_DENSITY, null, itemManager, "");
+    private ShipConfig createShipConfig(HullConfig hullConfig, String items, float money, ItemManager itemManager) {
+        return new ShipConfig(hullConfig, items, money, MERCENARY_SHIP_DENSITY, null, itemManager, null, "");
     }
 }

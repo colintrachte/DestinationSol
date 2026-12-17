@@ -46,7 +46,7 @@ public class MercenaryUtils {
         if (position == null) {
             return false;
         }
-        SolShip merc = game.getShipBuilder().buildNewFar(game, position, new Vector2(), 0, 0, pilot, config.items, config.hull, null, true, config.money, null, true)
+        SolShip merc = game.getShipBuilder().buildNewFar(game, position, new Vector2(), 0, 0, pilot, config.items, config.hull, null, true, config.getCredits(), null, true)
                 .toObject(game);
         
         merc.setMerc(mercItem);

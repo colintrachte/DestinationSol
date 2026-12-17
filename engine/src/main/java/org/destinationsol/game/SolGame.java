@@ -337,11 +337,6 @@ public class SolGame {
             // A ship in transit already has a checkpoint from entering the starport.
             saveCheckpoint();
 
-            try {
-                context.get(SerialisationManager.class).serialise();
-            } catch (Exception e) {
-                logger.error("Failed to serialise game state on game end", e);
-            }
         } else {
             tutorialManager.ifPresent(TutorialManager::onGameEnd);
         }
@@ -361,14 +356,17 @@ public class SolGame {
             return;
         }
         try {
-            saveShip();
-            SaveManager.saveWorld(worldConfig);
-        } catch (java.io.UncheckedIOException e) {
+            CheckpointStore.commit(SaveManager.dataDirectory(), directory -> {
+                saveShip(directory);
+                SaveManager.saveWorld(worldConfig, directory);
+                beanContext.getBean(SerialisationManager.class).serialise(directory);
+            });
+        } catch (java.io.IOException | IllegalAccessException | RuntimeException e) {
             logger.error("Could not save game checkpoint", e);
         }
     }
 
-    private void saveShip() {
+    private void saveShip(java.nio.file.Path directory) {
         if (hero.isTranscendent()) {
             throw new SolException("The hero cannot be saved when in a transcendent state.");
         }
@@ -401,7 +399,7 @@ public class SolGame {
         }
 
         Vector2 spawn = objectManager.clearSpawnPosition(hero.getPosition(), hull.getApproxRadius(), hero.getShip());
-        SaveManager.writeShips(hull, money, items, hero, hullConfigManager, spawn);
+        SaveManager.writeShips(hull, money, items, hero, hullConfigManager, spawn, directory);
     }
 
     public GameScreens getScreens() {

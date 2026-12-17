@@ -35,6 +35,7 @@ public class ShipConfig {
     public final HullConfig hull;
     public final String items;
     public final int money;
+    private final float credits;
     public float density;
     public final ShipConfig guard;
     public final float dps;
@@ -42,9 +43,18 @@ public class ShipConfig {
     private final String waypoints;
 
     public ShipConfig(HullConfig hull, String items, int money, float density, ShipConfig guard, ItemManager itemManager, String waypoints) {
+        this(hull, items, (float) money, density, guard, itemManager, null, waypoints);
+    }
+
+    // Module content historically uses integer starting money. A saved
+    // balance can also include fractional proceeds from trading.
+    public ShipConfig(HullConfig hull, String items, float credits, float density, ShipConfig guard,
+                      ItemManager itemManager, Vector2 spawnPos, String waypoints) {
+        this.credits = credits;
+        this.spawnPos = spawnPos;
         this.hull = hull;
         this.items = items;
-        this.money = money;
+        this.money = (int) credits;
         this.density = density;
         this.guard = guard;
         this.waypoints = waypoints;
@@ -52,12 +62,15 @@ public class ShipConfig {
     }
 
     public ShipConfig(HullConfig hull, String items, int money, float density, ShipConfig guard, ItemManager itemManager, Vector2 spawnPos, String waypoints) {
-        this(hull, items, money, density, guard, itemManager, waypoints);
-        this.spawnPos = spawnPos;
+        this(hull, items, (float) money, density, guard, itemManager, spawnPos, waypoints);
     }
 
     public Vector2 getSpawnPos() {
         return spawnPos;
+    }
+
+    public float getCredits() {
+        return credits;
     }
 
     public int getMoney() {

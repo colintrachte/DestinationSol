@@ -56,17 +56,25 @@ public class IniReader {
     }
 
     public static void write(String fileName, Object... keysVals) {
+        write(Path.of(SaveManager.getResourcePath(fileName)), keysVals);
+    }
+
+    public static void write(Path destination, Object... keysVals) {
         Map<String, Object> entries = new LinkedHashMap<>();
         for (int i = 0; i < keysVals.length; i += 2) {
             entries.put(keysVals[i].toString(), keysVals[i + 1]);
         }
-        write(fileName, entries);
+        write(destination, entries);
     }
 
     static void write(String fileName, Map<String, ?> entries) {
+        write(Path.of(SaveManager.getResourcePath(fileName)), entries);
+    }
+
+    private static void write(Path destination, Map<String, ?> entries) {
         StringBuilder stringBuilder = new StringBuilder();
         entries.forEach((key, value) -> stringBuilder.append(key).append('=').append(value).append('\n'));
-        SaveFiles.replace(Path.of(SaveManager.getResourcePath(fileName)),
+        SaveFiles.replace(destination,
                 output -> output.write(stringBuilder.toString().getBytes(StandardCharsets.UTF_8)));
     }
 

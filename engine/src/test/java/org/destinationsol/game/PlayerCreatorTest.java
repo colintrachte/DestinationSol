@@ -153,8 +153,8 @@ public class PlayerCreatorTest {
 
     @Test
     public void testUseShipConfigMoneyIfNoRespawnMoneyAndNoTutorial() {
-        int shipConfigMoney = 42;
-        when(shipConfig.getMoney()).thenReturn(shipConfigMoney);
+        float shipConfigMoney = 42.75f;
+        when(shipConfig.getCredits()).thenReturn(shipConfigMoney);
         respawnState.setRespawnMoney(0);
         playerCreator.createPlayer(shipConfig, false, respawnState, solGame, false, false);
         verifyBuildNewFar(shipConfiguration().withMoney(shipConfigMoney));

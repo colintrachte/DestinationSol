@@ -76,16 +76,21 @@ public class SaveManager {
     }
 
     public static void writeShips(HullConfig hull, float money, List<SolItem> itemsList, Hero hero, HullConfigManager hullConfigManager, Vector2 spawnPosition) {
-        String hullName = hullConfigManager.getName(hull);
-        logger.info("Saving ship: hull='{}', money={}, items={}", hullName, (int) money, itemsList.size());
+        writeShips(hull, money, itemsList, hero, hullConfigManager, spawnPosition, dataDirectory());
+    }
 
-        writeMercs(hero, hullConfigManager);
+    static void writeShips(HullConfig hull, float money, List<SolItem> itemsList, Hero hero,
+                           HullConfigManager hullConfigManager, Vector2 spawnPosition, Path directory) {
+        String hullName = hullConfigManager.getName(hull);
+        logger.info("Saving ship: hull='{}', money={}, items={}", hullName, money, itemsList.size());
+
+        writeMercs(hero, hullConfigManager, directory);
 
         String items = itemsToString(itemsList);
 
         String waypoints = waypointsToString(hero.getWaypoints());
 
-        IniReader.write(Const.SAVE_FILE_NAME, "hull", hullName, "money", (int) money, "items", items,
+        IniReader.write(directory.resolve(Const.SAVE_FILE_NAME), "hull", hullName, "money", money, "items", items,
                 "x", spawnPosition.x, "y", spawnPosition.y, "waypoints", waypoints, "version", Const.VERSION);
     }
 
@@ -170,7 +175,7 @@ public class SaveManager {
      *
      * @param hero The hero we're dealing with
      */
-    private static void writeMercs(Hero hero, HullConfigManager hullConfigManager) {
+    private static void writeMercs(Hero hero, HullConfigManager hullConfigManager, Path directory) {
         ItemContainer mercenaries = hero.getMercs();
         logger.debug("Saving mercenaries...");
 
@@ -181,7 +186,7 @@ public class SaveManager {
                 SolShip merc = ((MercItem) item).getSolShip();
                 // Json fields
                 String hullName = hullConfigManager.getName(merc.getHull().config);
-                int money = (int) merc.getMoney();
+                float money = merc.getMoney();
 
                 ArrayList<SolItem> itemsList = new ArrayList<>();
                 for (List<SolItem> itemGroup : merc.getItemContainer()) {
@@ -206,7 +211,7 @@ public class SaveManager {
 
         // Always replace the whole list, including an empty one, so dead
         // mercenaries cannot respawn from the previous checkpoint.
-        SaveFiles.replace(Path.of(getResourcePath(Const.MERC_SAVE_FILE)),
+        SaveFiles.replace(directory.resolve(Const.MERC_SAVE_FILE),
                 output -> output.write(stringToWrite.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -215,8 +220,15 @@ public class SaveManager {
      * @return The path in the resource folder to the given file
      */
     public static String getResourcePath(String fileName) {
-        String root = DebugOptions.DEV_ROOT_PATH != null ? DebugOptions.DEV_ROOT_PATH : Gdx.files.getLocalStoragePath();
-        return new File(root, fileName).getPath();
+        Path root = dataDirectory();
+        if (CheckpointStore.MEMBERS.contains(fileName)) {
+            root = CheckpointStore.current(root);
+        }
+        return root.resolve(fileName).toString();
+    }
+
+    static Path dataDirectory() {
+        return Path.of(DebugOptions.DEV_ROOT_PATH != null ? DebugOptions.DEV_ROOT_PATH : Gdx.files.getLocalStoragePath());
     }
 
     /**
@@ -286,7 +298,7 @@ public class SaveManager {
             return null;
         }
 
-        int money = ir.getInt("money", 0);
+        float money = ir.getFloat("money", 0);
         String itemsStr = ir.getString("items", "");
 
         float x = ir.getFloat("x", 0);
@@ -305,8 +317,12 @@ public class SaveManager {
      * @param worldConfig the current world configuration.
      */
     public static void saveWorld(WorldConfig worldConfig) {
+        saveWorld(worldConfig, dataDirectory());
+    }
+
+    static void saveWorld(WorldConfig worldConfig, Path directory) {
         long seed = worldConfig.getSeed();
-        String fileName = SaveManager.getResourcePath(Const.WORLD_SAVE_FILE_NAME);
+        Path fileName = directory.resolve(Const.WORLD_SAVE_FILE_NAME);
 
         JsonObject world = new JsonObject();
         world.addProperty("seed", seed);
@@ -336,7 +352,7 @@ public class SaveManager {
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
         String stringToWrite = gson.toJson(world);
 
-        SaveFiles.replace(Path.of(fileName), output -> output.write(stringToWrite.getBytes(StandardCharsets.UTF_8)));
+        SaveFiles.replace(fileName, output -> output.write(stringToWrite.getBytes(StandardCharsets.UTF_8)));
         logger.debug("Successfully saved the world file");
     }
 
