@@ -1,5 +1,23 @@
 # DestinationSol Fork — TODO
 
+## Implementation status · 2026-12-17
+
+The four phases below remain the system-by-system checklist. This pass reached each phase in order. The following results supersede the December baseline where they overlap.
+
+| Phase | Implemented and exercised | Next evidence needed |
+|---|---|---|
+| 1 · Recovery and sessions | Two rotating checksummed checkpoints, legacy fallback, fractional balances, session-owned entities, deterministic discovery tie breaks and idempotent removal. Fault injection interrupts each member write. The optional desktop exercise delivers an expired timer callback and alternates module sets. | Run a real third-party override through disable, missing dependency and restore. Measure retained screens and subscriptions. Test power loss on the target filesystem. The current tests simulate failed writes. |
+| 2 · Simulation | Saved generator order survives reload. Seeded asteroid candidates, silhouettes and scenery use independent streams. Exact negative chunk boundaries and origin startup are covered. A port reserves a ship once and saves before charging. Real Box2D tests cover oblique cuts and 30, 60 and 120 Hz gravity traces. | Repeat crowded station docking and verify actual arrival at overlapping ports against the map at several zooms. Compare dense gravity traces with sleeping enabled. Near the cutoff Box2D can zero a slow velocity on different frames. The integration comparison isolates this by keeping the body awake. |
+| 3 · Gameplay | Shop and console share hull replacement. The desktop exercise switches between both Core starters and checks companion and waypoint ownership, spare engines and credits across the relevant transitions. A mixed legacy roster loads a valid Core ship after invalid entries. Only a lethal hit awards a kill. | Play the complete tutorial on empty and populated profiles before closing #701. Test actual last-page trading with mouse and keyboard, companion travel, death and respawn. Check faction-specific reactions to splash damage. No price policy changed. |
+| 4 · Presentation and packaging | Legacy sound entry points share one implementation. A mock backend verifies retries, intervals and source cleanup. Controller listeners detach individually. Map and focus loss release flight actions. Ten source cycles and four packaged cycles passed. Four more passed outside the checkout using the JAR manifest and all four module JARs. Hashes of all 133 distribution files remained unchanged. | Check real audio, device loss, controller disconnect and rebinding, touch input and accessible text at two resolutions. Check station overlap and animation timing with an animated pack. Exercise native launchers separately. |
+
+### Reproducing the checks
+
+- Run `./gradlew --offline build --continue :desktop:distUnbundledJRE` with the dependency cache populated. The Windows checkout has spaces in its path. All 177 tests passed with no skips. Checkstyle, PMD and SpotBugs still report advisory findings.
+- Run `./gradlew :desktop:sessionSmoke` for ten cycles or add `-Ppackaged -Pcycles=4` for both starters in both module configurations from staged JARs. The exercise uses seed `1728183`, checkpoint format 1, a hidden 1024 × 640 window and a fresh profile. It cancels the tutorial. It places the ship at the departure gate and releases mixed steering before interrupting alternate trips. Cursor steering can delay boarding even when no key is held. It checks the pre-fare checkpoint and delivers a second port update before removal.
+- The separate local 450-frame asteroid experiment hit a group of rocks together at frame 260. Without demos, 25 hits on a field of 27 peaked at 51 rocks and 81 physics bodies. With demos, 22 hits on 36 peaked at 57 rocks and 84 bodies. Both stayed below the starting count plus hits. These runs used different fields and cannot measure the cost of toggling demos.
+- In the ordinary run, frames 261–310 had median and 95th-percentile render callback times of 1.36 and 1.57 ms with 191 kB allocated per frame on the render thread. Up to 26 emitter drawables were active, 200 dormant and 1,304 particles visible to the counter. By frames 401–450, the corresponding peaks were 1, 125 and 4. Callback times exclude display pacing. The counter sampled emitters attached to live objects. No particle cap or gravity index was added.
+
 ## Whole-game upgrade plan · 2026-12-16
 
 Start with **save recovery and repeatable sessions**. The December pass reproduced an old autosave overwriting a newer game and a native physics crash in the menu. This pass fixes both. The next highest risk is an interrupted save leaving the ship, world, companions and entities from different checkpoints.
