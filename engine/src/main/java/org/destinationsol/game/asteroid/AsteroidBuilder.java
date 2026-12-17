@@ -59,7 +59,8 @@ public class AsteroidBuilder {
 
     @Inject
     public AsteroidBuilder() {
-        textures = Assets.listTexturesMatching("engine:asteroid_.*");
+        textures = Assets.listTexturesMatching("engine:asteroid_.*").stream()
+                .sorted(java.util.Comparator.comparing(region -> region.name)).toList();
         material = Assets.getAtlasRegion("engine:rockMaterial", Texture.TextureFilter.Linear);
     }
 
@@ -122,9 +123,16 @@ public class AsteroidBuilder {
     }
 
     // doesn't consume position
+    public FarAsteroid buildNewFar(Vector2 position, Vector2 velocity, float size, RemoveController remover, Random random) {
+        boolean procedural = size > MAX_BALL_SZ;
+        var texture = procedural ? material : textures.get(random.nextInt(textures.size()));
+        RockMesh mesh = procedural ? generate(size, random) : null;
+        return new FarAsteroid(texture, position.cpy(), random.nextFloat(-180, 180), remover, size, velocity.cpy(),
+                random.nextFloat(-MAX_A_ROT_SPD, MAX_A_ROT_SPD), mesh, Asteroid.maxLife(size));
+    }
+
     public FarAsteroid buildNewFar(Vector2 position, Vector2 velocity, float size, RemoveController removeController) {
-        float rotationSpeed = SolRandom.randomFloat(MAX_A_ROT_SPD);
-        return new FarAsteroid(textureFor(size), new Vector2(position), SolRandom.randomFloat(180), removeController, size, new Vector2(velocity), rotationSpeed);
+        return buildNewFar(position, velocity, size, removeController, rockRandom);
     }
 
     // doesn't consume position

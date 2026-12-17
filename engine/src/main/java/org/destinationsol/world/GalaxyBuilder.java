@@ -32,6 +32,7 @@ import javax.inject.Inject;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeMap;
 
 /**
  * This class is the starting point for world generation. When a new world is created, this class first retrieves
@@ -61,39 +62,31 @@ public class GalaxyBuilder {
         solarSystemConfigManager.loadDefaultSolarSystemConfigs();
         this.worldConfig = worldConfig;
 
-        if (worldConfig.getSolarSystemGenerators().isEmpty()) {
-            populateSolarSystemGeneratorList();
-        } else {
-            for (String typeName : worldConfig.getSolarSystemGenerators()) {
-                Iterable<Class<? extends SolarSystemGenerator>> generatorTypes =
-                        moduleManager.getEnvironment().getSubtypesOf(SolarSystemGenerator.class, type -> type.getName().equals(typeName));
-                if (!generatorTypes.iterator().hasNext()) {
-                    logger.error("Unable to find SolarSystemGenerator type {}! World generation will likely be incorrect.", typeName);
-                    continue;
-                }
+        populateSolarSystemGeneratorList();
+        populateFeatureGeneratorList();
+    }
 
-                for (Class<? extends SolarSystemGenerator> generatorType : generatorTypes) {
-                    solarSystemGeneratorTypes.add(generatorType);
-                }
+    // A saved generator order is part of the seed. Only sort newly discovered sets.
+    private <T> ArrayList<Class<? extends T>> resolveGenerators(Class<T> base, List<String> saved) {
+        var available = new TreeMap<String, Class<? extends T>>();
+        for (Class<? extends T> type : moduleManager.getEnvironment().getSubtypesOf(base)) {
+            if (!Modifier.isAbstract(type.getModifiers())) {
+                available.put(type.getName(), type);
             }
         }
-
-        if (worldConfig.getFeatureGenerators().isEmpty()) {
-            populateFeatureGeneratorList();
-        } else {
-            for (String typeName : worldConfig.getFeatureGenerators()) {
-                Iterable<Class<? extends FeatureGenerator>> generatorTypes =
-                        moduleManager.getEnvironment().getSubtypesOf(FeatureGenerator.class, type -> type.getName().equals(typeName));
-                if (!generatorTypes.iterator().hasNext()) {
-                    logger.error("Unable to find FeatureGenerator type {}! World generation will likely be incorrect.", typeName);
-                    continue;
-                }
-
-                for (Class<? extends FeatureGenerator> generatorType : generatorTypes) {
-                    featureGeneratorTypes.add(generatorType);
-                }
+        var result = new ArrayList<Class<? extends T>>();
+        for (String name : saved) {
+            var type = available.get(name);
+            if (type == null) {
+                logger.error("Missing {} {}. Available generators are {}", base.getSimpleName(), name, available.keySet());
+            } else {
+                result.add(type);
             }
         }
+        if (result.isEmpty()) {
+            result.addAll(available.values());
+        }
+        return result;
     }
 
     /**
@@ -101,12 +94,13 @@ public class GalaxyBuilder {
      * of SolarSystemGenerators.
      */
     private void populateSolarSystemGeneratorList() {
-        List<String> systemGeneratorTypeNames = new ArrayList<>();
-        for (Class<? extends SolarSystemGenerator> systemGeneratorType : moduleManager.getEnvironment().getSubtypesOf(SolarSystemGenerator.class)) {
-            solarSystemGeneratorTypes.add(systemGeneratorType);
-            systemGeneratorTypeNames.add(systemGeneratorType.getName());
+        solarSystemGeneratorTypes = resolveGenerators(SolarSystemGenerator.class, worldConfig.getSolarSystemGenerators());
+        if (solarSystemGeneratorTypes.isEmpty()) {
+            throw new IllegalStateException("No solar system generators available in the selected modules");
         }
-        worldConfig.setSolarSystemGenerators(systemGeneratorTypeNames);
+        if (worldConfig.getSolarSystemGenerators().isEmpty()) {
+            worldConfig.setSolarSystemGenerators(solarSystemGeneratorTypes.stream().map(Class::getName).toList());
+        }
         logger.debug("Found {} solar system generator type(s)", solarSystemGeneratorTypes.size());
     }
 
@@ -115,14 +109,10 @@ public class GalaxyBuilder {
      * of FeatureGenerators.
      */
     private void populateFeatureGeneratorList() {
-        List<String> featureGeneratorTypeNames = new ArrayList<>();
-        for (Class<? extends FeatureGenerator> generator : moduleManager.getEnvironment().getSubtypesOf(FeatureGenerator.class)) {
-            if (!Modifier.isAbstract(generator.getModifiers())) {
-                featureGeneratorTypes.add(generator);
-                featureGeneratorTypeNames.add(generator.getName());
-            }
+        featureGeneratorTypes = resolveGenerators(FeatureGenerator.class, worldConfig.getFeatureGenerators());
+        if (worldConfig.getFeatureGenerators().isEmpty()) {
+            worldConfig.setFeatureGenerators(featureGeneratorTypes.stream().map(Class::getName).toList());
         }
-        worldConfig.setFeatureGenerators(featureGeneratorTypeNames);
         logger.debug("Found {} feature generator type(s)", featureGeneratorTypes.size());
     }
 

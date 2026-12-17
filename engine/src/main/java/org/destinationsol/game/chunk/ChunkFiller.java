@@ -54,6 +54,8 @@ import org.destinationsol.world.generators.SolarSystemGenerator;
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.Random;
+import java.util.SplittableRandom;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class ChunkFiller {
     private static final float DUST_DENSITY = .2f;
@@ -232,20 +234,23 @@ public class ChunkFiller {
                 remover, false, money, null, true);
     }
 
-    private void fillAsteroids(SolGame game, RemoveController remover, boolean forBelt, Vector2 chunkCenter, float density) {
-        int count = getEntityCount(density);
+    void fillAsteroids(SolGame game, RemoveController remover, boolean forBelt, Vector2 chunkCenter, float density) {
+        long key = ((long) Float.floatToIntBits(chunkCenter.x) << 32)
+                | Integer.toUnsignedLong(Float.floatToIntBits(chunkCenter.y));
+        SplittableRandom field = new SplittableRandom(game.getWorldConfig().getSeed() ^ key);
+        Random layout = new Random(field.nextLong());
+        int count = getEntityCount(density, layout);
         if (count == 0) {
             return;
         }
 
         // Keep scenery stable when revisiting a chunk. A separate stream also
         // leaves physical placement independent of decorative density.
-        Random scenery = new Random(chunkCenter.hashCode());
+        Random scenery = new Random(field.nextLong());
         int backgroundCount = Math.min(8, (count + 1) / 2);
         int foregroundCount = Math.min(2, count / 8);
         for (int i = 0; i < backgroundCount + foregroundCount; i++) {
-            Vector2 pos = chunkCenter.cpy().add((scenery.nextFloat() - .5f) * Const.CHUNK_SIZE,
-                    (scenery.nextFloat() - .5f) * Const.CHUNK_SIZE);
+            Vector2 pos = getRndPos(chunkCenter, scenery);
             game.getObjectManager().addFarObjNow(game.getAsteroidBuilder()
                     .scenery(pos, remover, i >= backgroundCount, scenery));
         }
@@ -253,12 +258,14 @@ public class ChunkFiller {
         for (int i = 0; i < count; i++) {
             float minSz = forBelt ? MIN_BELT_A_SZ : MIN_SYS_A_SZ;
             float maxSz = forBelt ? MAX_BELT_A_SZ : MAX_SYS_A_SZ;
-            float sz = SolRandom.randomFloat(minSz, maxSz);
-            getFreeRndPos(game, chunkCenter, sz / 2 + RockCollision.GAP).ifPresent(asteroidPos -> {
+            // A rejected placement must not shift every subsequent rock in the field.
+            Random rock = new Random(field.nextLong());
+            float sz = rock.nextFloat(minSz, maxSz);
+            getFreeRndPos(game, chunkCenter, sz / 2 + RockCollision.GAP, rock).ifPresent(asteroidPos -> {
                 Vector2 velocity = new Vector2();
-                SolMath.fromAl(velocity, SolRandom.randomFloat(180), MAX_A_SPD);
+                SolMath.fromAl(velocity, rock.nextFloat(-180, 180), MAX_A_SPD);
 
-                FarAsteroid a = game.getAsteroidBuilder().buildNewFar(asteroidPos, velocity, sz, remover);
+                FarAsteroid a = game.getAsteroidBuilder().buildNewFar(asteroidPos, velocity, sz, remover, rock);
                 game.getObjectManager().addFarObjNow(a);
             });
         }
@@ -399,12 +406,12 @@ public class ChunkFiller {
      * @return A random, unoccupied position in a chunk centered around chunkCenter, relative to the entire map, or <code>null</code> if within 100 tries no unoccupied position has been found
      */
     private Optional<Vector2> getFreeRndPos(SolGame game, Vector2 chunkCenter) {
-        return getFreeRndPos(game, chunkCenter, 0);
+        return getFreeRndPos(game, chunkCenter, 0, ThreadLocalRandom.current());
     }
 
-    private Optional<Vector2> getFreeRndPos(SolGame game, Vector2 chunkCenter, float radius) {
+    private Optional<Vector2> getFreeRndPos(SolGame game, Vector2 chunkCenter, float radius, Random random) {
         for (int i = 0; i < 100; i++) {
-            Vector2 position = getRndPos(chunkCenter);
+            Vector2 position = getRndPos(chunkCenter, random);
             if (game.isPlaceEmpty(position, true, radius)) {
                 return Optional.of(position);
             }
@@ -421,10 +428,12 @@ public class ChunkFiller {
      * @return A random position in a chunk centered around chunkCenter, relative to the entire map, in new object.
      */
     private Vector2 getRndPos(Vector2 chunkCenter) {
-        Vector2 position = new Vector2(chunkCenter);
-        position.x += SolRandom.randomFloat(Const.CHUNK_SIZE / 2);
-        position.y += SolRandom.randomFloat(Const.CHUNK_SIZE / 2);
-        return position;
+        return getRndPos(chunkCenter, ThreadLocalRandom.current());
+    }
+
+    private Vector2 getRndPos(Vector2 chunkCenter, Random random) {
+        float half = Const.CHUNK_SIZE / 2;
+        return chunkCenter.cpy().add(random.nextFloat(-half, half), random.nextFloat(-half, half));
     }
 
     /**
@@ -435,11 +444,15 @@ public class ChunkFiller {
      * @return The number of objects for the chunk based on the given density.
      */
     private int getEntityCount(float density) {
+        return getEntityCount(density, ThreadLocalRandom.current());
+    }
+
+    private int getEntityCount(float density, Random random) {
         float amt = Const.CHUNK_SIZE * Const.CHUNK_SIZE * density;
         if (amt >= 1) {
             return (int) amt;
         }
-        return SolRandom.test(amt) ? 1 : 0;
+        return random.nextFloat() < amt ? 1 : 0;
     }
 
 }

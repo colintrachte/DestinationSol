@@ -44,11 +44,15 @@ public class ChunkManager implements UpdateAwareSystem {
 
     @Inject
     public ChunkManager() {
+        this(new ChunkFiller());
+    }
+
+    ChunkManager(ChunkFiller filler) {
         filledChunks = new HashSet<>();
         backgroundFilledChunks = new HashSet<>();
         removeController = new MyRemover(MIN_REMOVE_DIST);
         backgroundRemoveController = new MyRemover(MIN_BG_REMOVE_DIST);
-        filler = new ChunkFiller();
+        this.filler = filler;
     }
 
     @Override
@@ -68,15 +72,11 @@ public class ChunkManager implements UpdateAwareSystem {
         int oldY = y;
         x = posToChunkIdx(position.x);
         y = posToChunkIdx(position.y);
-        return oldX != x || oldY != y;
+        return filledChunks.isEmpty() || oldX != x || oldY != y;
     }
 
-    private int posToChunkIdx(float v) {
-        int i = (int) (v / Const.CHUNK_SIZE);
-        if (v < 0) {
-            i -= 1;
-        }
-        return i;
+    static int posToChunkIdx(float v) {
+        return (int) Math.floor(v / Const.CHUNK_SIZE);
     }
 
     private void clearFarChunks(Set<Vector2> chunks, int dist) {

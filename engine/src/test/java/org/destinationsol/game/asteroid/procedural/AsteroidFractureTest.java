@@ -31,9 +31,9 @@ class AsteroidFractureTest implements Box2DInitializer {
                     }
                     cuts++;
                     assertEquals(rock.area(), cut.remainder().mesh().area() + cut.chip().mesh().area(), .00001f);
-                    Body a = checkPiece(world, cut.remainder(), origin);
-                    Body b = checkPiece(world, cut.chip(), origin);
-                    b.setTransform(b.getPosition().cpy().mulAdd(cut.normal(), .04f), 0);
+                    Body a = checkPiece(world, cut.remainder(), origin, 1);
+                    Body b = checkPiece(world, cut.chip(), origin, 1);
+                    b.setTransform(b.getPosition().cpy().mulAdd(cut.normal(), RockCollision.GAP), 0);
                     world.step(1f / 60, 6, 2);
                     world.step(1f / 60, 6, 2);
                     world.getContactList().forEach(contact -> assertFalse(contact.isTouching()));
@@ -49,12 +49,12 @@ class AsteroidFractureTest implements Box2DInitializer {
         }
     }
 
-    private Body checkPiece(World world, AsteroidFracture.Piece piece, Vector2 origin) {
+    private Body checkPiece(World world, AsteroidFracture.Piece piece, Vector2 origin, float radius) {
         RockMesh mesh = piece.mesh();
         Vector2 offset = piece.offset().cpy().add(origin);
         for (int i = 0; i < mesh.vertices.length; i += 2) {
-            assertEquals((mesh.vertices[i] + offset.x + 1) / 2, mesh.uvs[i], .00001f);
-            assertEquals((mesh.vertices[i + 1] + offset.y + 1) / 2, mesh.uvs[i + 1], .00001f);
+            assertEquals((mesh.vertices[i] + offset.x + radius) / (2 * radius), mesh.uvs[i], .00001f);
+            assertEquals((mesh.vertices[i + 1] + offset.y + radius) / (2 * radius), mesh.uvs[i + 1], .00001f);
         }
         BodyDef def = new BodyDef();
         def.type = BodyDef.BodyType.DynamicBody;
@@ -64,6 +64,29 @@ class AsteroidFractureTest implements Box2DInitializer {
         assertEquals(mesh.area() * 10, body.getMass(), .0001f);
         assertTrue(body.getInertia() > 0);
         return body;
+    }
+
+    @Test
+    void obliqueSliversAtBeltScalesAreEitherRejectedOrHaveValidFixtures() {
+        World world = new World(Vector2.Zero, true);
+        try {
+            Random random = new Random(12345);
+            for (float radius : new float[]{.2f, .6f, 1.2f}) {
+                int accepted = 0;
+                for (int i = 0; i < 100; i++) {
+                    RockMesh rock = AsteroidShape.generate(radius, .4f, 8, random);
+                    var cut = AsteroidFracture.cut(rock, new Vector2(1, .7f), random.nextFloat(.001f, .12f));
+                    if (cut != null) {
+                        accepted++;
+                        world.destroyBody(checkPiece(world, cut.chip(), Vector2.Zero, radius));
+                        world.destroyBody(checkPiece(world, cut.remainder(), Vector2.Zero, radius));
+                    }
+                }
+                assertTrue(accepted > 0);
+            }
+        } finally {
+            world.dispose();
+        }
     }
 
     @Test
