@@ -75,8 +75,12 @@ public abstract class WorldGenerationFixture implements AssetsHelperInitializer,
         context.getBean(BeltConfigManager.class).loadDefaultBeltConfigs();
     }
 
+    protected <T> T worldService(Class<T> type) {
+        return context.getBean(type);
+    }
+
     protected GalaxyBuilder createGalaxy(WorldConfig config) {
-        return new GalaxyBuilder(config, getModuleManager(), context.getBean(SolarSystemConfigManager.class), context);
+        return new GalaxyBuilder(config, getModuleManager(), worldService(SolarSystemConfigManager.class), context);
     }
 
     protected void buildDefaultSystem() {

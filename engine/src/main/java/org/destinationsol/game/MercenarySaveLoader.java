@@ -16,7 +16,8 @@
 package org.destinationsol.game;
 
 import com.google.gson.Gson;
-import com.google.gson.reflect.TypeToken;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonParseException;
 import org.destinationsol.files.HullConfigManager;
 import org.destinationsol.game.item.ItemManager;
 import org.destinationsol.game.item.MercItem;
@@ -26,13 +27,11 @@ import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
-import java.lang.reflect.Type;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import static java.util.Collections.emptyList;
 import static org.destinationsol.Const.MERC_SAVE_FILE;
@@ -63,33 +62,36 @@ class MercenarySaveLoader {
         if (new File(path).length() == 0) {
             return emptyList();
         }
-        ArrayList<HashMap<String, String>> mercenaries = loadMercenariesDataFromJson(path);
-        return toMercenaryItems(mercenaries, hullConfigManager, itemManager);
+        return read(Path.of(path), hullConfigManager, itemManager);
     }
 
-    private ArrayList<HashMap<String, String>> loadMercenariesDataFromJson(String path) {
-        ArrayList<HashMap<String, String>> mercenaries = new ArrayList<>();
-        try (BufferedReader bufferedReader = new BufferedReader(new FileReader(path))) {
-            Gson gson = new Gson();
-            Type type = new TypeToken<ArrayList<HashMap<String, String>>>() {
-            }.getType();
-            mercenaries = gson.fromJson(bufferedReader, type);
-        } catch (IOException e) {
-            logger.error("Could not load mercenaries!", e);
+    List<MercItem> read(Path path, HullConfigManager hulls, ItemManager items) {
+        List<MercItem> result = new ArrayList<>();
+        try (BufferedReader reader = Files.newBufferedReader(path)) {
+            JsonArray rows = new Gson().fromJson(reader, JsonArray.class);
+            if (rows == null) {
+                return result;
+            }
+            for (int i = 0; i < rows.size(); i++) {
+                String hull = null;
+                try {
+                    var row = rows.get(i).getAsJsonObject();
+                    hull = row.get(NODE_HULL).getAsString();
+                    String cargo = row.get(NODE_ITEMS).getAsString();
+                    float credits = row.get(NODE_MONEY).getAsFloat();
+                    if (!Float.isFinite(credits)) {
+                        throw new IllegalArgumentException("Invalid credits");
+                    }
+                    result.add(new MercItem(createShipConfig(hulls.getConfig(hull), cargo, credits, items)));
+                } catch (RuntimeException invalid) {
+                    // A legacy save may refer to a hull from a disabled module.
+                    logger.warn("Skipping mercenary {} (hull {}) in {}", i, hull, path, invalid);
+                }
+            }
+        } catch (IOException | JsonParseException e) {
+            logger.error("Could not load mercenaries from {}", path, e);
         }
-        return mercenaries;
-    }
-
-    private List<MercItem> toMercenaryItems(ArrayList<HashMap<String, String>> mercenaries, HullConfigManager hullConfigManager, ItemManager itemManager) {
-        List<MercItem> mercenaryItems = new ArrayList<>();
-        for (Map<String, String> node : mercenaries) {
-            HullConfig hullConfig = hullConfigManager.getConfig(node.get(NODE_HULL));
-            String items = node.get(NODE_ITEMS);
-            float money = Float.parseFloat(node.get(NODE_MONEY));
-            MercItem mercenaryItem = new MercItem(createShipConfig(hullConfig, items, money, itemManager));
-            mercenaryItems.add(mercenaryItem);
-        }
-        return mercenaryItems;
+        return result;
     }
 
     private ShipConfig createShipConfig(HullConfig hullConfig, String items, float money, ItemManager itemManager) {

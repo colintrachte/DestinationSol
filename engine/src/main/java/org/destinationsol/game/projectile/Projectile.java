@@ -159,10 +159,10 @@ public class Projectile implements SolObject {
                 if (!wasDamageDealt) {
                     if (config.aoeRadius >= 0) { //If AoE is enabled for this Projectile, damage all within the radius.
                         game.getObjectManager().doToAllCloserThan(config.aoeRadius, this, (SolObject obj) ->
-                                obj.receiveDmg(config.dmg, game, body.getPosition(), config.dmgType)
+                                damage(game, ship, obj, config.dmg, body.getPosition(), config.dmgType)
                         );
                     } else {
-                        obstacle.receiveDmg(config.dmg, game, body.getPosition(), config.dmgType);
+                        damage(game, ship, obstacle, config.dmg, body.getPosition(), config.dmgType);
                     }
                 }
                 if (config.density > 0) {
@@ -205,6 +205,27 @@ public class Projectile implements SolObject {
         body.changeAngle(diffAngle);
     }
 
+    // Credit the actual damage recipient, once, even when two shots land in the
+    // same step. The impact animation may run later or have no physical target.
+    static void damage(SolGame game, SolShip shooter, SolObject object, float amount, Vector2 position, DmgType type) {
+        if (!(object instanceof SolShip target) || shooter == target || shooter == null || !shooter.getPilot().isPlayer()) {
+            object.receiveDmg(amount, game, position, type);
+            return;
+        }
+        if (target.getHull().life <= 0) {
+            return;
+        }
+        target.receiveDmg(amount, game, position, type);
+        var attacker = shooter.getFaction();
+        var victim = target.getFaction();
+        if (attacker != null && victim != null && amount > 0) {
+            game.getFactionMan().reportEvent(attacker, victim, DefaultReputationEvent.DAMAGED_SHIP, amount);
+            if (target.getHull().life <= 0) {
+                game.getFactionMan().reportKill(attacker, victim);
+            }
+        }
+    }
+
     private void collided(SolGame game) {
         shouldBeRemoved = true;
         Vector2 position = body.getPosition();
@@ -213,14 +234,6 @@ public class Projectile implements SolObject {
         if (config.collisionEffectBackground != null) {
             game.getPartMan().blinks(position, game, config.collisionEffectBackground.size);
         }
-        if (ship.getPilot().isPlayer() && obstacle instanceof SolShip) {
-            SolShip target = (SolShip) obstacle;
-            game.getFactionMan().reportEvent(ship.getFaction(), target.getFaction(), DefaultReputationEvent.DAMAGED_SHIP, config.dmg);
-            if (target.getHull().life <= 0) {
-                game.getFactionMan().reportKill(ship.getFaction(), target.getFaction());
-            }
-        }
-
         game.getSoundManager().play(game, config.collisionSound, null, this);
     }
 
