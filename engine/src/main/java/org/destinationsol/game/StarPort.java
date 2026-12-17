@@ -126,10 +126,14 @@ public class StarPort implements SolObject {
 
         SolShip ship = ForceBeacon.pullShips(game, this, position, null, null, .4f * SIZE);
         if (ship != null && ship.getMoney() >= FARE && ship.getPosition().dst(position) < .05f * SIZE) {
+            boolean player = ship.getPilot().isPlayer();
+            if (player) {
+                // Recovery returns to departure, so only the arrival checkpoint includes the fare.
+                game.saveCheckpoint();
+            }
             ship.setMoney(ship.getMoney() - FARE);
             Transcendent transcendent = new Transcendent(ship, fromPlanet, toPlanet, game);
-            if (transcendent.getShip().getPilot().isPlayer()) {
-                game.saveCheckpoint();
+            if (player) {
                 game.getHero().setTranscendent(transcendent);
             }
             ObjectManager objectManager = game.getObjectManager();
@@ -396,12 +400,7 @@ public class StarPort implements SolObject {
             setDependentParams();
 
             float timeStep = game.getTimeStep();
-            Vector2 moveDiff = SolMath.getVec(velocity);
-            moveDiff.scl(timeStep);
-            position.add(moveDiff);
-            SolMath.free(moveDiff);
-
-            if (position.dst(destinationPosition) < .5f) {
+            if (advance(position, destinationPosition, velocity, timeStep)) {
                 ObjectManager objectManager = game.getObjectManager();
                 objectManager.removeObjDelayed(this);
                 ship.setPos(position);
@@ -419,6 +418,16 @@ public class StarPort implements SolObject {
                 game.getSoundManager().play(game, game.getContext().get(SpecialSounds.class).transcendentMove, null, this);
                 lightSource.update(true, angle, game);
             }
+        }
+
+        static boolean advance(Vector2 position, Vector2 destination, Vector2 velocity, float dt) {
+            // The destination moves every step. Clamp long frames to the exit point.
+            if (position.dst2(destination) <= velocity.len2() * dt * dt) {
+                position.set(destination);
+            } else {
+                position.mulAdd(velocity, dt);
+            }
+            return position.dst2(destination) < .25f;
         }
 
         private void setDependentParams() {

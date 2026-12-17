@@ -52,10 +52,10 @@ public class ForceBeacon {
             if (o == owner) {
                 continue;
             }
-            if (!(o instanceof SolShip)) {
+            if (!(o instanceof SolShip ship) || game.getObjectManager().isPendingRemoval(ship)
+                    || ship.shouldBeRemoved(game)) {
                 continue;
             }
-            SolShip ship = (SolShip) o;
             if (ship.getHull().config.getType() == HullConfig.Type.STATION) {
                 continue;
             }

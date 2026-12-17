@@ -36,6 +36,7 @@ import javax.inject.Inject;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -43,7 +44,7 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
     private static final Logger logger = LoggerFactory.getLogger(ObjectManager.class);
     private static final float MAX_RADIUS_RECALC_AWAIT = 1f;
     private final List<SolObject> myObjs;
-    private final List<SolObject> myToRemove;
+    private final LinkedHashSet<SolObject> myToRemove;
     private final List<SolObject> myToAdd;
     private final List<Runnable> myDelayedActions;
     private final List<FarObjData> myFarObjs;
@@ -63,7 +64,7 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
     @Inject
     public ObjectManager(SolContactListener contactListener, FactionManager factionManager, DrawableManager drawableManager, SolCam solCam) {
         myObjs = new ArrayList<>();
-        myToRemove = new ArrayList<>();
+        myToRemove = new LinkedHashSet<>();
         myToAdd = new ArrayList<>();
         myDelayedActions = new ArrayList<>();
         myFarObjs = new ArrayList<>();
@@ -106,6 +107,10 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
         }
 
         for (SolObject o : myObjs) {
+            // Another object may already have transferred this ship to a port.
+            if (isPendingRemoval(o)) {
+                continue;
+            }
             o.update(game);
             SolMath.checkVectorsTaken(o);
             List<Drawable> drawables = o.getDrawables();
@@ -389,6 +394,10 @@ public class ObjectManager implements UpdateAwareSystem, AutoCloseable{
         if (!myRadii.containsKey(p)) {
             myToAdd.add(p);
         }
+    }
+
+    public boolean isPendingRemoval(SolObject object) {
+        return myToRemove.contains(object);
     }
 
     public void removeObjDelayed(SolObject obj) {

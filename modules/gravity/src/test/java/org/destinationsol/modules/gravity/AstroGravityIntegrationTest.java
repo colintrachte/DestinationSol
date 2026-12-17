@@ -114,6 +114,39 @@ public class AstroGravityIntegrationTest {
     }
 
     @Test
+    void framePartitionsAgreeAtCentreAndAroundCutoff() {
+        for (float x : new float[]{0, 100, 399.99f, 400.01f}) {
+            Vector2 reference = trace(x, 120);
+            assertTrue(Float.isFinite(reference.x) && Float.isFinite(reference.y));
+            for (int rate : new int[]{30, 60}) {
+                Vector2 actual = trace(x, rate);
+                assertEquals(reference.x, actual.x, .005f);
+                assertEquals(reference.y, actual.y, .0005f);
+            }
+        }
+    }
+
+    private Vector2 trace(float x, int rate) {
+        World world = newWorld();
+        try {
+            Body body = newDynamicBody(world, x, 0, 1);
+            // Isolate integration from Box2D's sleep timer, which can zero
+            // sub-threshold velocities on different frames near the cutoff.
+            body.setSleepingAllowed(false);
+            var wells = wellAt(0, 0, 50, 400);
+            float step = 1f / rate;
+            Vector2 scratch = new Vector2();
+            for (int i = 0; i < rate; i++) {
+                AstroGravitySystem.applyWellsToBody(body, wells, 1, K, step, scratch);
+                world.step(step, 6, 2);
+            }
+            return new Vector2(body.getPosition().x, body.getLinearVelocity().x);
+        } finally {
+            world.dispose();
+        }
+    }
+
+    @Test
     public void bodyBeyondCutoffIsUntouched() {
         World world = newWorld();
         Body body = newDynamicBody(world, 1000, 0, 1f);
