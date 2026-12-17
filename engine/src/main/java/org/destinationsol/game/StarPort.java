@@ -255,13 +255,13 @@ public class StarPort implements SolObject {
             ArrayList<Drawable> drawables = new ArrayList<>();
             Body body = myLoader.getBodyAndSprite(game.getObjectManager().getWorld(), Assets.getAtlasRegion("engine:starPort"), SIZE,
                     BodyDef.BodyType.KinematicBody, new Vector2(position), angle, drawables, 10f, DrawableLevel.BIG_BODIES);
-            SolMath.free(position);
             ArrayList<LightSource> lights = new ArrayList<>();
             addFlow(game, position, drawables, 0, lights);
             addFlow(game, position, drawables, 90, lights);
             addFlow(game, position, drawables, -90, lights);
             addFlow(game, position, drawables, 180, lights);
             DSParticleEmitter force = game.getSpecialEffects().buildForceBeacon(FLOW_DIST * 1.5f, game, new Vector2(), position, Vector2.Zero);
+            SolMath.free(position);
             force.setWorking(true);
             drawables.addAll(force.getDrawables());
             StarPort sp = new StarPort(from, to, body, drawables, secondary, lights);

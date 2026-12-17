@@ -12,7 +12,9 @@ import org.destinationsol.SolApplication;
 import org.destinationsol.game.DebugOptions;
 import org.destinationsol.game.SaveManager;
 import org.destinationsol.game.ShipConfig;
+import org.destinationsol.game.SolCam;
 import org.destinationsol.game.SolGame;
+import org.destinationsol.game.StarPort;
 import org.destinationsol.game.WorldConfig;
 import org.destinationsol.modules.ModuleManager;
 
@@ -43,6 +45,7 @@ public final class SessionSmoke extends ApplicationAdapter {
 
     public static void main(String[] args) throws IOException {
         Path root = Files.createTempDirectory(Files.createDirectories(Path.of(args[0])), "profile-");
+        System.setProperty("sol.logDir", root.toString());
         DebugOptions.DEV_ROOT_PATH = root.toString();
         DebugOptions.read(new SolDesktop.MyReader());
         DebugOptions.NO_SOUND = true;
@@ -99,10 +102,16 @@ public final class SessionSmoke extends ApplicationAdapter {
             return;
         }
         if (mode == Mode.NEW && frames == 16) {
+            SolCam.DIRECT_CAM_CONTROL = true;
             app.getNuiManager().pushScreen(game.getScreens().mapScreen);
         }
         if (mode == Mode.NEW && frames == 22) {
+            require(!SolCam.DIRECT_CAM_CONTROL, "map left free camera held");
             app.getNuiManager().removeScreen(game.getScreens().mapScreen);
+            SolCam.DIRECT_CAM_CONTROL = true;
+            app.pause();
+            app.resume();
+            require(!SolCam.DIRECT_CAM_CONTROL, "focus loss left free camera held");
         }
         if (mode == Mode.NEW && frames == 24) {
             var hero = game.getHero();
@@ -151,7 +160,14 @@ public final class SessionSmoke extends ApplicationAdapter {
                 require(cargo.contains(hull.getEngine()), "unowned reloaded engine");
                 require(engines == cargo.count(hull.getHullConfig().getEngineConfig().exampleEngine), "engine count changed");
                 game.getHero().setMoney(222.25f);
+                if (cycle % 2 == 1) {
+                    interruptTransit(game);
+                }
+                Path departure = shipFile();
                 app.finishGame();
+                if (cycle % 2 == 1) {
+                    require(departure.equals(shipFile()), "exit saved a partial trip");
+                }
                 Path latest = shipFile();
                 // Reproduce an already posted callback without waiting for wall time.
                 stale.run();
@@ -167,8 +183,33 @@ public final class SessionSmoke extends ApplicationAdapter {
         }
     }
 
+    private static void interruptTransit(SolGame game) {
+        var objects = game.getObjectManager();
+        var hero = game.getHero();
+        var ship = hero.getShip();
+        var port = (StarPort) objects.getFarPorts().getFirst().toObject(game);
+        objects.addObjNow(game, port);
+        // Place the ship at the gate and synchronize the cached position before the next tick.
+        ship.getHull().getBody().setTransform(port.getPosition(), 0);
+        ship.getPosition().set(port.getPosition());
+        // The mixed controller steers toward the cursor even without a pressed key.
+        // Ports only pull pilots who have released steering and thrust.
+        game.getScreens().oldMainGameScreen.releaseFlightControls();
+        float balance = hero.getMoney();
+        port.update(game);
+        require(hero.isTranscendent() && objects.isPendingRemoval(ship), "departure failed");
+        float paid = hero.getMoney();
+        require(paid < balance, "missing fare");
+        port.update(game);
+        require(hero.getMoney() == paid, "duplicate fare");
+        var saved = SaveManager.readShip(game.getHullConfigManager(), game.getItemMan());
+        require(saved.getCredits() == balance, "departure checkpoint already charged fare");
+    }
+
     private static Path shipFile() {
-        return Path.of(SaveManager.getResourcePath(Const.SAVE_FILE_NAME));
+        Path ship = Path.of(SaveManager.getResourcePath(Const.SAVE_FILE_NAME)).toAbsolutePath().normalize();
+        require(ship.startsWith(Path.of(DebugOptions.DEV_ROOT_PATH).toAbsolutePath().normalize()), "save escaped test profile");
+        return ship;
     }
 
     private static Timer.Task timer(SolGame game) {

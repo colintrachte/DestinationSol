@@ -76,7 +76,15 @@ tasks.register('sessionSmoke', JavaExec) {
     dependsOn testClasses
     configureGame(delegate)
     mainClass = 'org.destinationsol.desktop.SessionSmoke'
-    classpath = sourceSets.test.runtimeClasspath
+    if (providers.gradleProperty('packaged').isPresent()) {
+        dependsOn 'distUnbundledJRE'
+        def stage = base.distsDirectory.dir('app-unbundled').get().asFile
+        workingDir = stage
+        // Exercise the launcher JAR's own manifest classpath, with no source tree classes.
+        classpath = files(sourceSets.test.output, new File(stage, 'libs/solDesktop.jar'))
+    } else {
+        classpath = sourceSets.test.runtimeClasspath
+    }
     args layout.buildDirectory.dir('smoke').get().asFile.absolutePath, providers.gradleProperty('cycles').getOrElse('10')
 }
 

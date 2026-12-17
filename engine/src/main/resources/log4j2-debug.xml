@@ -4,7 +4,7 @@
         <Console name="STDOUT" target="SYSTEM_OUT">
             <PatternLayout pattern="%d{HH:mm:ss.SSS} %5p [%t] (%F:%L) - %m%n"/>
         </Console>
-        <RollingFile name="FILE" fileName="destinationsol.log" filePattern="destinationsol-%i.log.gz">
+        <RollingFile name="FILE" fileName="${sys:sol.logDir:-.}/destinationsol.log" filePattern="${sys:sol.logDir:-.}/destinationsol-%i.log.gz">
             <PatternLayout pattern="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%t] (%F:%L) - %m%n"/>
             <Policies>
                 <SizeBasedTriggeringPolicy size="10MB"/>

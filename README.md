@@ -134,7 +134,9 @@ Gradle discovers modules under [modules/](modules/) by `module.json` or an expli
 - [Gravity](modules/gravity/) handles orbital forces and Box2D integration.
 - [Vector VFX](modules/vfx-vector/) handles lightning and trails.
 
-Use `./gradlew :desktop:sessionSmoke` for ten hidden-window cycles of new game, map, tutorial cancellation and Continue. Add `-Pcycles=2` for a short pass. This optional task needs graphics support and uses independent profiles under `desktop/build/smoke/`. It alternates Core-only games with the installed modules and deliberately delivers a stale autosave callback.
+Use `./gradlew :desktop:sessionSmoke` for ten hidden-window cycles of new game, map, focus loss, hull change, tutorial cancellation and Continue. The task alternates Core-only games with all installed modules, interrupts a starport journey on alternate cycles and deliberately delivers a stale autosave callback. It checks the selected hull, spare engines, credits and save location. Each run uses a new profile and log under `desktop/build/smoke/`. It needs a graphics context and runs with audio disabled.
+
+Use `./gradlew :desktop:sessionSmoke -Ppackaged -Pcycles=4` to run the same exercise against the unbundled distribution. Four cycles cover both Core starters in both module configurations. The task loads the desktop JAR through its manifest and discovers module JARs in `desktop/build/distributions/app-unbundled/modules/`. It bypasses the platform launcher and uses the local JVM.
 
 Test failures fail the build. `--continue` runs independent tasks so you can see other failures in the same run. Open each project's `build/reports/tests/test/index.html` for details. The build also runs advisory Checkstyle, PMD and SpotBugs analysis. Their reports live under that project's `build/reports/`.
 
